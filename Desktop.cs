@@ -12,30 +12,32 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyProduct("Iskra Local")]
+[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyProduct("Katya Local")]
 static class Program {
- internal static string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IskraLocal");
+ internal static string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KatyaLocal");
+ internal static string legacy=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IskraLocal");
  internal static string bin=Path.Combine(root,"app-"+typeof(Program).Module.ModuleVersionId.ToString("N").Substring(0,12));
  internal static bool check;
  [System.Runtime.InteropServices.DllImport("user32.dll")]static extern bool SetProcessDPIAware();
  [STAThread] static void Main(string[] args){
   check=args.Length==1&&args[0]=="--check";
+  if(!check&&!File.Exists(Path.Combine(root,"settings.json"))&&Directory.Exists(legacy)){root=legacy;bin=Path.Combine(root,Path.GetFileName(bin));}
   if(check){root=Path.Combine(root,"check");bin=Path.Combine(root,Path.GetFileName(bin));}
   bool first;
   using(var mutex=new Mutex(true,"Local\\IskraLocal"+check,out first)){
-   if(!first){MessageBox.Show("Искра уже запущена. Проверь панель задач.","Искра");return;}
+   if(!first){MessageBox.Show("Катя уже запущена. Проверь панель задач.","Катя");return;}
    SetProcessDPIAware();Application.EnableVisualStyles();
    try{
     Directory.CreateDirectory(root);
     if(!File.Exists(Path.Combine(bin,"ok"))){
-     var splash=new Form{Text="Искра",StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(410,110),BackColor=Color.FromArgb(25,24,39),FormBorderStyle=FormBorderStyle.None};
-     splash.Controls.Add(new Label{Text="✦   Готовлю Искру к запуску…",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.White,Font=new Font("Segoe UI",14)});
+     var splash=new Form{Text="Катя",StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(410,110),BackColor=Color.FromArgb(33,34,32),FormBorderStyle=FormBorderStyle.None};
+     splash.Controls.Add(new Label{Text="★   Готовлю Катю к запуску…",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.White,Font=new Font("Segoe UI",14)});
      if(!check){splash.Show();splash.Refresh();}
      string tmp=bin+"-"+Guid.NewGuid();
      Directory.CreateDirectory(tmp);
      foreach(var n in new[]{"runtime","app"})using(var z=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream(n)))z.ExtractToDirectory(tmp);
-     File.WriteAllText(Path.Combine(tmp,"ok"),"2.0");
+     File.WriteAllText(Path.Combine(tmp,"ok"),"2.1");
      Directory.Move(tmp,bin);splash.Dispose();
     }
     AppDomain.CurrentDomain.AssemblyResolve+=(sender,e)=>{
@@ -51,7 +53,7 @@ static class Program {
  static void Run(){Application.Run(new Window());}
  internal static void Fail(Exception e){
  if(check)File.WriteAllText(Path.Combine(root,"error.txt"),e.ToString());
- else MessageBox.Show("Не удалось открыть приложение. Проверь установку Microsoft Edge WebView2 Runtime.\n"+e.Message,"Искра");
+ else MessageBox.Show("Не удалось открыть приложение. Проверь установку Microsoft Edge WebView2 Runtime.\n"+e.Message,"Катя");
  Environment.ExitCode=1;
  }
 }
@@ -62,9 +64,9 @@ class Window:Form{
  string secret=Path.Combine(Program.root,"token.bin");
  static UTF8Encoding utf=new UTF8Encoding(false);
  public Window(){
- Text="Искра  •  Local 2.0";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+ Text="КАТЯ   /   Пульт связи   •   2.1";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
  StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(820,600);Size=new Size(1090,780);
- BackColor=Color.FromArgb(18,19,27); Controls.Add(view);Shown+=Open;
+ BackColor=Color.FromArgb(33,34,32); Controls.Add(view);Shown+=Open;
  FormClosed+=(s,e)=>{if(worker!=null&&!worker.HasExited)worker.StandardInput.Close();};
  }
  async void Open(object sender,EventArgs args){
@@ -79,9 +81,9 @@ class Window:Form{
  w.WebMessageReceived+=Receive;
  var p=new ProcessStartInfo(Path.Combine(Program.bin,"node.exe"),"desktop.js"){
    WorkingDirectory=Program.bin,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=utf,StandardErrorEncoding=utf};
- p.EnvironmentVariables["ISKRA_HOME"]=Program.root;
+ p.EnvironmentVariables["KATYA_HOME"]=Program.root;
  p.EnvironmentVariables["PATH"]=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".lmstudio","bin")+";"+Environment.GetEnvironmentVariable("PATH");
- p.EnvironmentVariables.Remove("NODE_OPTIONS");if(Program.check)p.EnvironmentVariables["ISKRA_CHECK"]="1";
+ p.EnvironmentVariables.Remove("NODE_OPTIONS");if(Program.check)p.EnvironmentVariables["KATYA_CHECK"]="1";
  worker=new Process{StartInfo=p};
  worker.OutputDataReceived+=(s,e)=>{if(e.Data!=null&&e.Data.StartsWith("{")&&!IsDisposed)BeginInvoke((Action)(()=>w.PostWebMessageAsJson(e.Data)));};
  worker.Start();worker.BeginOutputReadLine();worker.BeginErrorReadLine();
@@ -89,9 +91,11 @@ class Window:Form{
  if(Program.check){
  await Task.Delay(4000);
  await w.ExecuteScriptAsync("document.getElementById('save').click()");
- await Task.Delay(500);
+ await Task.Delay(3100);
  using(var f=File.Create(Path.Combine(Program.root,"screen.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
  File.WriteAllText(Path.Combine(Program.root,"test.json"),await w.ExecuteScriptAsync("document.body.innerText"));
+ await w.ExecuteScriptAsync("go(2)");await Task.Delay(350);
+ using(var f=File.Create(Path.Combine(Program.root,"profile.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
  Close();
  }
  }catch(Exception e){Program.Fail(e);Close();}

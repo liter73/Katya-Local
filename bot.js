@@ -22,11 +22,12 @@ const client = new D.Client({
   allowedMentions: { parse: [], repliedUser: false },
 });
 const cmds = {
+  myid: "Показать мой Discord ID только мне",
   join: "Слушать мою речь локально и отвечать вслух. Текст сохраняется",
   leave: "Перестать слушать меня",
   search: "Найти в интернете. Начни с «новости» для Google Новостей",
   admin: "Управление сервером и модерация",
-  ask: "Спросить Искру",
+  ask: "Спросить Катю",
   think: "Подумать над сложным вопросом",
   remember:
     "Факт здесь. Начни с + для общего профиля сервера, один + удаляет профиль",
@@ -38,7 +39,7 @@ const cmds = {
   voice: "Ответить голосом на вопрос",
   poll: "Создать опрос на сутки",
   thread: "Начать ветку",
-  help: "Как общаться с Искрой",
+  help: "Как общаться с Катей",
   ping: "Проверить связь",
 };
 const commands = Object.entries(cmds).map(([name, description]) => {
@@ -142,54 +143,95 @@ function failure(e) {
     : "Не получилось. Проверь права бота, формат файла и окно запуска.";
 }
 client.on("voiceStateUpdate", live.changed);
-client.on("messageCreate", async (m) => {
-  if (!m.guildId && E.cfg.dm === false) return;
-  if (m.author.bot || m.webhookId || m.system) return;
+const { Participation } = require("./participation");
+const participation = new Participation({
+  engine: E,
+  enqueue: queue,
+  respond,
+  report: failure,
+  wait: E.cfg.wait ?? 1400,
+});
+async function respond(m, q, side = "", active = () => true, direct = false) {
+  if (!active()) return false;
+  const typing = () => {
+    if (active()) m.channel.sendTyping().catch(() => {});
+  };
+  typing();
+  const timer = setInterval(typing, 8000);
   try {
+    const [image, extra] = direct
+      ? await attachment(m.attachments.first())
+      : [];
+    const answer = await E.ask(
+      scope(m, m.author),
+      m.member?.displayName || m.author.displayName,
+      q || (m.attachments.size ? "Опиши вложение" : "Привет"),
+      false,
+      image,
+      extra,
+      "",
+      active,
+      side,
+    );
+    if (!active()) return false;
     if (
-      m.guildId &&
-      !m.mentions.users.has(client.user.id) &&
-      !E.room(m.channelId) &&
-      !(
-        m.reference?.messageId &&
-        m.channel.messages.cache.get(m.reference.messageId)?.author.id ===
-          client.user.id
-      )
-    )
-      return;
+      answer.length < 10 &&
+      /^\p{Extended_Pictographic}\uFE0F?$/u.test(answer)
+    ) {
+      try {
+        await m.react(answer);
+        return true;
+      } catch {}
+    }
+    await chunks(answer, (t) => m.reply(t));
+    return true;
+  } finally {
+    clearInterval(timer);
+  }
+}
+client.on("messageDelete", (m) => participation.reset(m.channelId));
+client.on("messageCreate", async (m) => {
+  if (
+    (!m.guildId && E.cfg.dm === false) ||
+    m.author.bot ||
+    m.webhookId ||
+    m.system
+  )
+    return;
+  let direct = false;
+  try {
+    const mention = m.mentions.users.has(client.user.id);
+    const ref = m.reference?.messageId;
+    let replying =
+      m.mentions.repliedUser?.id ||
+      m.channel.messages.cache.get(ref)?.author.id;
+    if (ref && !replying && !mention && m.reference.channelId === m.channelId)
+      replying = (await m.fetchReference().catch(() => null))?.author.id;
+    direct = !m.guildId || mention || replying === client.user.id;
+    if (!direct && !E.room(m.channelId)) return;
     const q = m.content
       .replaceAll(new RegExp("<@!?" + client.user.id + ">", "g"), "")
       .trim()
       .slice(0, 1800);
-    if (!q && !m.attachments.size && !m.mentions.users.has(client.user.id))
-      return;
-    const typing = () => m.channel.sendTyping().catch(() => {});
-    typing();
-    const timer = setInterval(typing, 8000);
-    try {
-      const answer = await queue(async () =>
-        E.ask(
-          scope(m, m.author),
-          m.member?.displayName || m.author.displayName,
-          q || (m.attachments.size ? "Опиши вложение" : "Привет"),
-          false,
-          ...(await attachment(m.attachments.first())),
-        ),
+    if (!q && !m.attachments.size && !mention) return;
+    if (!direct && E.cfg.initiative !== "all") {
+      participation.add(
+        m,
+        q,
+        false,
+        !!ref || m.mentions.users.size > 0 || m.mentions.everyone,
       );
-      if (
-        answer.length < 10 &&
-        /^\p{Extended_Pictographic}\uFE0F?$/u.test(answer)
-      )
-        await m.react(answer).catch(() => {});
-      await chunks(answer, (t) => m.reply(t));
-    } finally {
-      clearInterval(timer);
+      return;
     }
+    const side = participation.add(m, q, true, false);
+    await queue(() => respond(m, q, side, () => true, true));
   } catch (e) {
-    await m.reply(failure(e)).catch(() => {});
+    const msg = failure(e);
+    if (direct) await m.reply(msg).catch(() => {});
   }
 });
 async function action(i) {
+  if (i.commandName === "myid") return i.user.id;
   if (!i.guildId && E.cfg.dm === false) return "Личные сообщения отключены.";
   if (
     i.commandName === "admin" &&
@@ -221,12 +263,17 @@ async function action(i) {
     return (
       "Discord " + client.ws.ping + " мс. Запросов в очереди и работе: " + count
     );
-  if (n === "chat") setImmediate(channels);
+  if (n === "chat" && i.memberPermissions?.has("ManageChannels")) {
+    participation.reset(i.channelId);
+    setImmediate(channels);
+  }
   if (n === "chat")
     return i.inGuild() &&
       i.memberPermissions.has(D.PermissionFlagsBits.ManageChannels)
       ? E.room(i.channelId, true)
-        ? "Теперь отвечаю всем в этом канале."
+        ? E.cfg.initiative === "all"
+          ? "Отвечаю на каждое сообщение."
+          : "Читаю общий чат и выбираю, когда вступить в разговор."
         : "Снова отвечаю по упоминанию."
       : "Нужно право управления каналом.";
   if (n === "thread") {
@@ -268,6 +315,8 @@ async function action(i) {
     if (voice && live.sessions.has(i.guildId))
       return "Сейчас идёт разговор. Используй /join.";
     const d = E.read(s);
+    if (n === "remember" && !require("./guard").safeNote(t))
+      return "Записываю только факты. Роли и правила задаются в приложении.";
     if (n === "remember" && t.startsWith("+") && i.guildId) {
       E.save(E.profile(s), {
         history: [],
@@ -278,10 +327,12 @@ async function action(i) {
         : "Профиль обновлён. Он доступен во всех каналах сервера.";
     }
     if (n === "forget") {
+      participation.reset(i.channelId);
       E.forget(s);
       return "История и заметки удалены из локальной памяти.";
     }
     if (n === "reset") {
+      participation.reset(i.channelId);
       E.clear(s);
       E.save(s, { ...d, history: [] });
       return "Диалог очищен.";
@@ -367,8 +418,10 @@ if (process.send) {
       m.op === "channel" &&
       client.channels.cache.has(m.id) &&
       E.room(m.id) !== m.enabled
-    )
+    ) {
+      participation.reset(m.id);
       E.room(m.id, true);
+    }
     channels();
   });
   client.on("guildCreate", channels);
@@ -425,7 +478,7 @@ client.on("shardDisconnect", (e) => {
     console.error("Включи Message Content Intent и перезапусти бота");
 });
 if (require.main === module) {
-  if (E.cfg.sapi) process.env.ISKRA_SAPI = "1";
+  if (E.cfg.sapi) process.env.KATYA_SAPI = "1";
   const token =
     process.env.DISCORD_TOKEN ||
     require("node:fs").readFileSync(0, "utf8").trim();

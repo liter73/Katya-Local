@@ -3,7 +3,7 @@ const fs = require("node:fs"),
   cp = require("node:child_process"),
   crypto = require("node:crypto");
 const run = require("node:util").promisify(cp.execFile);
-process.chdir(process.env.ISKRA_HOME);
+process.chdir(process.env.KATYA_HOME);
 delete process.env.DISCORD_TOKEN;
 const send = (kind, data = {}) =>
   console.log(JSON.stringify({ kind, ...data }));
@@ -12,6 +12,18 @@ const defaults = fs.readFileSync(
   path.join(__dirname, "personality.txt"),
   "utf8",
 );
+function loadPersonality() {
+  const saved = fs.readFileSync("personality.txt", "utf8");
+  const hash = crypto
+    .createHash("sha256")
+    .update(saved.replace(/\r/g, "").trim())
+    .digest("hex");
+  if (
+    hash === "52ad06e328a82f2ecfc197ee99f9e49ae38c778a18aac0c005363b768ed12a51"
+  )
+    return defaults;
+  return saved.replace(/^Ты Искра(?=[.,\s]|$)/u, "Ты Катя");
+}
 function config() {
   return fs.existsSync("settings.json")
     ? JSON.parse(
@@ -29,6 +41,7 @@ const local = (c) => {
   return c.endpoint.replace(/\/+$/, "");
 };
 function save(c) {
+  require("./guard").validate(c);
   c.endpoint = local(c);
   const prompt = c.personality;
   delete c.personality;
@@ -206,13 +219,13 @@ async function handle({ op, c, token, saved, id, enabled }) {
         c: {
           ...config(),
           personality: fs.existsSync("personality.txt")
-            ? fs.readFileSync("personality.txt", "utf8")
+            ? loadPersonality()
             : defaults,
         },
         saved,
         defaults,
       });
-      if (!process.env.ISKRA_CHECK && config().voice !== false) voices();
+      if (!process.env.KATYA_CHECK && config().voice !== false) voices();
       break;
     case "scan":
       await scan(c);
@@ -240,7 +253,9 @@ async function handle({ op, c, token, saved, id, enabled }) {
       break;
     case "clear": {
       if (bot) throw Error("Останови бота перед очисткой.");
-      const db = new (require("node:sqlite").DatabaseSync)("iskra.db");
+      const db = new (require("node:sqlite").DatabaseSync)(
+        fs.existsSync("iskra.db") ? "iskra.db" : "katya.db",
+      );
       for (const t of ["memory", "turns"])
         if (db.prepare("SELECT name FROM sqlite_master WHERE name=?").get(t))
           db.exec("PRAGMA secure_delete=ON; DELETE FROM " + t);

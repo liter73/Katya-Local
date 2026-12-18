@@ -16,11 +16,11 @@ $env:Path="$PWD\$node;$HOME\.lmstudio\bin;$env:Path"
 if(!(Get-Command node.exe -ErrorAction SilentlyContinue) -or [int](node -p "process.versions.node.split('.')[0]") -lt 24 -or !(Get-Command npm.cmd -ErrorAction SilentlyContinue)){
  Install-Archive $node "https://nodejs.org/dist/v24.14.0/$node.zip" '313fa40c0d7b18575821de8cb17483031fe07d95de5994f6f435f3b345f85c66' 'node.exe'
 }
-if(!(Test-Path node_modules/.iskra) -or (Get-Content node_modules/.iskra) -ne (Get-FileHash package-lock.json).Hash){
+if(!(Test-Path node_modules/.katya) -or (Get-Content node_modules/.katya) -ne (Get-FileHash package-lock.json).Hash){
  Write-Host 'Устанавливаю библиотеки...'
  npm.cmd ci --no-audit --no-fund
  if($LASTEXITCODE){throw 'Ошибка npm'}
- (Get-FileHash package-lock.json).Hash | Set-Content node_modules/.iskra
+ (Get-FileHash package-lock.json).Hash | Set-Content node_modules/.katya
 }
 $root='https://github.com/k2-fsa/sherpa-onnx/releases/download'
 $asr='sherpa-onnx-zipformer-ru-int8-2025-04-20'

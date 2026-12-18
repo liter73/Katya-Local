@@ -1,10 +1,10 @@
 {
-  "name": "iskra-local",
-  "version": "2.0.0",
-  "description": "Local Discord companion with Russian voice chat, moderation and keyless search",
+  "name": "katya-local",
+  "version": "2.1.0",
+  "description": "Katya Local for Windows • Discord companion with Russian voice chat, moderation and keyless search",
   "main": "bot.js",
   "scripts": {
-    "test": "node test.js",
+    "test": "node test.js && node conversation-test.js && node guard-test.js",
     "start": "node bot.js"
   },
   "keywords": [],

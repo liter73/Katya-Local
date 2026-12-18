@@ -12,7 +12,7 @@ tar -xf dist/wv.zip -C $stage lib/net462 runtimes/win-x64/native LICENSE.txt
 tar -xf dist/node.zip -C $stage node-v24.14.0-win-x64/node.exe node-v24.14.0-win-x64/LICENSE
 Copy-Item "$stage/node-v24.14.0-win-x64/node.exe","$stage/lib/net462/Microsoft.Web.WebView2.Core.dll","$stage/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$stage/runtimes/win-x64/native/WebView2Loader.dll" $stage
 Copy-Item "$stage/node-v24.14.0-win-x64/LICENSE" "$stage/NODE-LICENSE.txt"
-Copy-Item admin.js,asr.js,bot.js,engine.js,live.js,search.js,voice.js,desktop.js,ui.html,personality.txt,speech.ps1,package*.json $stage
+Copy-Item guard.js,conversation.js,participation.js,admin.js,asr.js,bot.js,engine.js,live.js,search.js,voice.js,desktop.js,ui.html,personality.txt,speech.ps1,package*.json $stage
 $hash=(Get-FileHash package-lock.json).Hash
 if(!(Test-Path dist/runtime.zip) -or !(Test-Path dist/runtime.hash) -or (Get-Content dist/runtime.hash) -ne $hash){
  Push-Location $stage
@@ -33,14 +33,14 @@ Add-Type -AssemblyName System.Drawing
 $img=[Drawing.Bitmap]::new(64,64)
 $g=[Drawing.Graphics]::FromImage($img)
 $g.SmoothingMode='AntiAlias'
-$g.FillEllipse([Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(100,69,235)),1,1,62,62)
-$points=@('32,7','39,25','57,32','39,39','32,57','25,39','7,32','25,25') | ForEach-Object {[Drawing.Point]$_}
+$g.FillEllipse([Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(200,48,33)),1,1,62,62)
+$points=@('32,5','39,23','59,24','43,37','49,56','32,45','15,56','21,37','5,24','25,23') | ForEach-Object {[Drawing.Point]$_}
 $g.FillPolygon([Drawing.Brushes]::White,[Drawing.Point[]]$points)
-$f=[IO.File]::Create("$dist/Iskra.ico")
+$f=[IO.File]::Create("$dist/Katya.ico")
 [Drawing.Icon]::FromHandle($img.GetHicon()).Save($f)
 $f.Close()
 if($env:BUILD_RUNTIME){return}
 $compiler="$env:windir/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /out:dist/Iskra.exe /win32icon:dist/Iskra.ico /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll /r:System.Security.dll "/r:$stage/Microsoft.Web.WebView2.Core.dll" "/r:$stage/Microsoft.Web.WebView2.WinForms.dll" /resource:dist/runtime.zip,runtime /resource:dist/app.zip,app Desktop.cs
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /out:dist/Katya.exe /win32icon:dist/Katya.ico /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll /r:System.Security.dll "/r:$stage/Microsoft.Web.WebView2.Core.dll" "/r:$stage/Microsoft.Web.WebView2.WinForms.dll" /resource:dist/runtime.zip,runtime /resource:dist/app.zip,app Desktop.cs
 if($LASTEXITCODE){throw 'C# compile failed'}
-Get-FileHash dist/Iskra.exe
+Get-FileHash dist/Katya.exe

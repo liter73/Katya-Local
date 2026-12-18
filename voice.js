@@ -6,7 +6,7 @@ const dir = "vits-piper-ru_RU-irina-medium/";
 let tts;
 async function speech(text) {
   if (
-    process.env.ISKRA_SAPI ||
+    process.env.KATYA_SAPI ||
     !require("fs").existsSync(dir + "ru_RU-irina-medium.onnx")
   )
     return windowsSpeech(text);

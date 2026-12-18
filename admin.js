@@ -95,7 +95,7 @@ async function admin(i) {
     actor = await g.members.fetch({ user: i.user.id, force: true }),
     me = g.members.me;
   const denied =
-    "Недостаточно прав у тебя или у Искры. Проверь также порядок ролей.";
+    "Недостаточно прав у тебя или у Кати. Проверь также порядок ролей.";
   const allowed = (member, channel, perm = p) =>
     (channel ? channel.permissionsFor(member) : member.permissions)?.has(
       P[perm],

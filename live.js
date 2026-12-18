@@ -80,7 +80,20 @@ async function capture(s, id) {
     if (!q || !active()) return;
     const web =
       E.cfg.search !== false &&
-      /^(?:искра )?найди (новости |в интернете )?(.+)$/i.exec(q);
+      /^(?:катя )?найди (новости |в интернете )?(.+)$/i.exec(
+        q.replace(
+          new RegExp(
+            "^(?:" +
+              [
+                require("./conversation").alias(),
+                ...require("./guard").aliases,
+              ].join("|") +
+              ")[, ]+",
+            "i",
+          ),
+          "",
+        ),
+      );
     let extra = "";
     if (web) {
       const items = await require("./search").find(

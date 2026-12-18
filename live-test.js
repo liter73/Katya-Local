@@ -1,10 +1,10 @@
-process.env.ISKRA_DB = ":memory:";
+process.env.KATYA_DB = ":memory:";
 const V = require("@discordjs/voice"),
   live = require("./live"),
   E = require("./engine");
 const { speech } = require("./voice");
 async function run() {
-  const input = await speech("Привет Искра как дела");
+  const input = await speech("Привет Катя как дела");
   const s = {
     users: new Map([["1", { name: "Макс", scope: "test" }]]),
     ch: {
