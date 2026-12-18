@@ -6,7 +6,11 @@ const clean = (s) =>
 async function find(q, news) {
   const options = { signal: AbortSignal.timeout(10000), redirect: "error" };
   let items;
-  if (news || !process.env.BRAVE_API_KEY) {
+  if (
+    news ||
+    require("./engine").cfg.provider === "bing" ||
+    !process.env.BRAVE_API_KEY
+  ) {
     const r = await fetch(
       (news
         ? "https://news.google.com/rss/search?hl=ru&gl=RU&ceid=RU:ru&q="
@@ -18,21 +22,23 @@ async function find(q, news) {
     const data = new XMLParser({ processEntities: false }).parse(
       await r.text(),
     );
-    items = [data.rss?.channel?.item || []]
-      .flat()
-      .map((x) => ({
-        title: clean(x.title),
-        url: String(x.link).replaceAll("&amp;", "&"),
-        description: news ? undefined : clean(x.description).slice(0, 420),
-        date: news ? x.pubDate : undefined,
-      }));
+    items = [data.rss?.channel?.item || []].flat().map((x) => ({
+      title: clean(x.title),
+      url: String(x.link).replaceAll("&amp;", "&"),
+      description: news ? undefined : clean(x.description).slice(0, 420),
+      date: news ? x.pubDate : undefined,
+    }));
   } else {
     const r = await fetch(
       "https://api.search.brave.com/res/v1/web/search?count=5&q=" +
         encodeURIComponent(q.slice(0, 240)),
       {
         ...options,
-        headers: { "X-Subscription-Token": process.env.BRAVE_API_KEY },
+        headers: {
+          "X-Subscription-Token":
+            require("./engine").cfg.provider !== "bing" &&
+            process.env.BRAVE_API_KEY,
+        },
       },
     );
     if (!r.ok) throw Error("Brave " + r.status);
@@ -45,7 +51,7 @@ async function find(q, news) {
   }
   return items
     .filter((x) => x.title && /^https:\/\/[^\s<>]+$/.test(x.url))
-    .slice(0, 4);
+    .slice(0, require("./engine").cfg.results ?? 4);
 }
 async function search(q, scope, name) {
   const news = /^новости\s/i.test(q);
@@ -68,7 +74,7 @@ async function search(q, scope, name) {
     "\n\n" +
     (news
       ? "Google Новости"
-      : process.env.BRAVE_API_KEY
+      : require("./engine").cfg.provider !== "bing" && process.env.BRAVE_API_KEY
         ? "Brave Search"
         : "Bing") +
     "\n" +

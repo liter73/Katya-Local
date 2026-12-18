@@ -1,6 +1,6 @@
 {
   "name": "iskra-local",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "Local Discord companion with Russian voice chat, moderation and keyless search",
   "main": "bot.js",
   "scripts": {

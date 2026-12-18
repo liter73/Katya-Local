@@ -1,0 +1,292 @@
+const fs = require("node:fs"),
+  path = require("node:path"),
+  cp = require("node:child_process"),
+  crypto = require("node:crypto");
+const run = require("node:util").promisify(cp.execFile);
+process.chdir(process.env.ISKRA_HOME);
+delete process.env.DISCORD_TOKEN;
+const send = (kind, data = {}) =>
+  console.log(JSON.stringify({ kind, ...data }));
+const text = (kind, text) => send(kind, { text });
+const defaults = fs.readFileSync(
+  path.join(__dirname, "personality.txt"),
+  "utf8",
+);
+function config() {
+  return fs.existsSync("settings.json")
+    ? JSON.parse(
+        fs.readFileSync("settings.json", "utf8").replace(/^\uFEFF/, ""),
+      )
+    : {};
+}
+const local = (c) => {
+  if (
+    !/^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}\/[a-zA-Z0-9/]+$/.test(
+      c.endpoint,
+    )
+  )
+    throw Error("Укажи локальный адрес с портом и /v1");
+  return c.endpoint.replace(/\/+$/, "");
+};
+function save(c) {
+  c.endpoint = local(c);
+  const prompt = c.personality;
+  delete c.personality;
+  fs.writeFileSync("settings.tmp", JSON.stringify(c, null, 2));
+  fs.renameSync("settings.tmp", "settings.json");
+  fs.writeFileSync("personality.txt", prompt || defaults);
+}
+async function scan(c) {
+  const url = local(c) + "/models";
+  const read = async () => {
+    const r = await fetch(url, {
+      redirect: "error",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!r.ok) throw Error("HTTP " + r.status);
+    return r.json();
+  };
+  let data;
+  try {
+    data = await read();
+  } catch (e) {
+    if (!c.native)
+      throw Error("Сервер не отвечает. Запусти его и проверь адрес.");
+    const lms = (...args) =>
+      run("lms.exe", args, { windowsHide: true, timeout: 18000 });
+    const start = () =>
+      lms("server", "start", "--bind", "127.0.0.1", "--port", "1234");
+    try {
+      await start();
+    } catch {
+      try {
+        await lms("daemon", "up");
+        await start();
+      } catch {
+        throw Error(
+          "Открой LM Studio и включи локальный сервер на порту 1234.",
+        );
+      }
+    }
+    data = await read();
+  }
+  const models = c.native
+    ? data.models
+        .filter((m) => m.type === "llm")
+        .map((m) => ({
+          id: m.key,
+          name: m.display_name,
+          loaded: !!m.loaded_instances?.length,
+        }))
+    : data.data.map((m) => ({ id: m.id, name: m.id }));
+  if (!models.length)
+    throw Error(
+      "Моделей пока нет. Скачай чат-модель в выбранной программе и нажми «Обновить».",
+    );
+  send("models", { models });
+}
+let bot,
+  loading = false;
+function start(token) {
+  if (bot) throw Error("Сначала останови текущего бота.");
+  if (!token.trim())
+    throw Error("Вставь токен бота из Discord Developer Portal.");
+  const child = (bot = cp.spawn(
+    process.execPath,
+    [path.join(__dirname, "bot.js")],
+    { windowsHide: true, stdio: ["pipe", "pipe", "pipe", "ipc"] },
+  ));
+  child.on("message", (m) => {
+    if (m.kind === "channels") send("channels", { items: m.items });
+  });
+  child.stdin.on("error", () => {});
+  child.stdin.end(token.trim());
+  const line = (s) => {
+    if (s.includes(token.trim())) return;
+    const url = s.match(
+      /https:\/\/discord\.com\/(?:api\/)?oauth2\/authorize\S+/,
+    );
+    if (url)
+      return send("invite", { url: url[0], admin: s.includes("модерации") });
+    if (s.startsWith("Онлайн:")) send("online", { name: s.slice(7).trim() });
+    if (/TokenInvalid|invalid token|incorrect login|401 Unauthorized/i.test(s))
+      s = "Discord отклонил токен. Скопируй новый во вкладке Bot.";
+    if (/disallowed intents|4014/i.test(s))
+      s = "Включи Message Content Intent в Discord и перезапусти бота.";
+    if (!/ExperimentalWarning|trace-warnings/.test(s))
+      text("log", s.slice(0, 350));
+  };
+  for (const input of [child.stdout, child.stderr])
+    require("node:readline").createInterface({ input }).on("line", line);
+  child.on("exit", () => {
+    if (child === bot) {
+      bot = null;
+      send("stopped");
+    }
+  });
+  send("starting");
+}
+const packs = [
+  [
+    "asr-models",
+    "sherpa-onnx-zipformer-ru-int8-2025-04-20",
+    "d6a651569aacc9a177259fa54705dd76acae23f6a4d62ea6797bd220d4b57163",
+    "encoder.int8.onnx",
+  ],
+  [
+    "tts-models",
+    "vits-piper-ru_RU-irina-medium",
+    "1fc0f54e5e084fe287c07909f2f6e0ba6d857864cf800e3ab80286a4e8233008",
+    "ru_RU-irina-medium.onnx",
+  ],
+];
+async function voices() {
+  if (loading) return;
+  loading = true;
+  try {
+    for (const [tag, name, hash, file] of packs) {
+      if (
+        fs.existsSync(name + "/" + file) &&
+        fs.existsSync(name + "/tokens.txt")
+      )
+        continue;
+      const archive = name + ".tar.bz2";
+      text(
+        "voice",
+        tag === "asr-models"
+          ? "Загрузка распознавания • 60 МБ"
+          : "Загрузка голоса • 67 МБ",
+      );
+      await run(
+        "curl.exe",
+        [
+          "-fsSL",
+          "--retry",
+          "2",
+          "--max-time",
+          "300",
+          "https://github.com/k2-fsa/sherpa-onnx/releases/download/" +
+            tag +
+            "/" +
+            archive,
+          "-o",
+          archive,
+        ],
+        { windowsHide: true },
+      );
+      if (
+        crypto
+          .createHash("sha256")
+          .update(fs.readFileSync(archive))
+          .digest("hex") !== hash
+      )
+        throw Error("Ошибка проверки архива");
+      await run("tar.exe", ["-xf", archive], { windowsHide: true });
+      fs.unlinkSync(archive);
+    }
+    text("voice", "Голос готов");
+  } catch {
+    text("voice", "Ошибка загрузки. Нажми «Повторить».");
+  } finally {
+    loading = false;
+  }
+}
+async function handle({ op, c, token, saved, id, enabled }) {
+  switch (op) {
+    case "channels":
+    case "channel":
+      if (bot?.connected) bot.send({ op, id, enabled });
+      break;
+    case "init":
+      send("init", {
+        admin: Object.entries(require("./admin").specs).map(([id, a]) => [
+          id,
+          a[1],
+        ]),
+        c: {
+          ...config(),
+          personality: fs.existsSync("personality.txt")
+            ? fs.readFileSync("personality.txt", "utf8")
+            : defaults,
+        },
+        saved,
+        defaults,
+      });
+      if (!process.env.ISKRA_CHECK && config().voice !== false) voices();
+      break;
+    case "scan":
+      await scan(c);
+      break;
+    case "save":
+      save(c);
+      text(
+        "log",
+        bot
+          ? "Сохранено. Перезапусти бота для применения."
+          : "Настройки сохранены.",
+      );
+      break;
+    case "start":
+      if (c.voice) voices();
+      if (!c.model) throw Error("Сначала выбери модель.");
+      save(c);
+      start(token);
+      break;
+    case "stop":
+      bot?.kill();
+      break;
+    case "voice":
+      await voices();
+      break;
+    case "clear": {
+      if (bot) throw Error("Останови бота перед очисткой.");
+      const db = new (require("node:sqlite").DatabaseSync)("iskra.db");
+      for (const t of ["memory", "turns"])
+        if (db.prepare("SELECT name FROM sqlite_master WHERE name=?").get(t))
+          db.exec("PRAGMA secure_delete=ON; DELETE FROM " + t);
+      db.close();
+      text("log", "Память очищена.");
+      break;
+    }
+    case "test": {
+      if (!c.model) throw Error("Сначала выбери модель.");
+      const url = local(c) + (c.native ? "/chat" : "/chat/completions");
+      const q = "Скажи привет по-русски одним словом";
+      const body = c.native
+        ? { model: c.model, input: q, store: false, max_output_tokens: 160 }
+        : {
+            model: c.model,
+            messages: [{ role: "user", content: q }],
+            max_tokens: 160,
+          };
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        redirect: "error",
+        signal: AbortSignal.timeout(120000),
+      });
+      if (!r.ok) throw Error("Модель не ответила. HTTP " + r.status);
+      const data = await r.json();
+      const a = c.native
+        ? data.output.find((x) => x.type === "message")?.content
+        : data.choices?.[0]?.message?.content;
+      text(
+        "log",
+        a
+          ? "Ответ модели • " + a.slice(0, 120)
+          : "Сервер доступен, но модель не завершила ответ.",
+      );
+      break;
+    }
+  }
+}
+require("node:readline")
+  .createInterface({ input: process.stdin })
+  .on("line", (line) =>
+    handle(JSON.parse(line)).catch((e) => text("error", e.message)),
+  )
+  .on("close", () => {
+    bot?.kill();
+    process.exit();
+  });

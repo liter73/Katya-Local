@@ -27,16 +27,21 @@ async function speech(text) {
     });
     const audio = await (
       await tts
-    ).generateAsync({ text: text.slice(0, 500), sid: 0, speed: 1.04 });
+    ).generateAsync({
+      text: text.slice(0, 500),
+      sid: 0,
+      speed: require("./engine").cfg.speed ?? 1.04,
+    });
     const samples = new sherpa.LinearResampler(audio.sampleRate, 48000).flush(
       audio.samples,
     );
     if (!samples.length) throw Error("Пустой ответ Piper");
+    const volume = require("./engine").cfg.volume ?? 100;
     const pcm = Buffer.alloc(Math.ceil(samples.length / 960) * 3840);
     for (let i = 0; i < samples.length; i++) {
       const value = Math.min(
         32767,
-        Math.max(-32768, Math.round(samples[i] * 32767)),
+        Math.max(-32768, Math.round(samples[i] * 32767 * (volume / 100))),
       );
       pcm.writeInt16LE(value, i * 4);
       pcm.writeInt16LE(value, i * 4 + 2);
@@ -52,7 +57,13 @@ async function speech(text) {
 async function windowsSpeech(text) {
   const { stdout } = await exec(
     "powershell.exe",
-    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "speech.ps1"],
+    [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      require("path").join(__dirname, "speech.ps1"),
+    ],
     {
       windowsHide: true,
       encoding: "buffer",

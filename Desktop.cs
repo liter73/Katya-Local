@@ -1,0 +1,119 @@
+using System;
+using System.IO;
+using System.Diagnostics;
+using System.Reflection;
+using System.IO.Compression;
+using System.Windows.Forms;
+using System.Drawing;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Web.WebView2.Core;
+[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyProduct("Iskra Local")]
+static class Program {
+ internal static string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IskraLocal");
+ internal static string bin=Path.Combine(root,"app-"+typeof(Program).Module.ModuleVersionId.ToString("N").Substring(0,12));
+ internal static bool check;
+ [System.Runtime.InteropServices.DllImport("user32.dll")]static extern bool SetProcessDPIAware();
+ [STAThread] static void Main(string[] args){
+  check=args.Length==1&&args[0]=="--check";
+  if(check){root=Path.Combine(root,"check");bin=Path.Combine(root,Path.GetFileName(bin));}
+  bool first;
+  using(var mutex=new Mutex(true,"Local\\IskraLocal"+check,out first)){
+   if(!first){MessageBox.Show("Искра уже запущена. Проверь панель задач.","Искра");return;}
+   SetProcessDPIAware();Application.EnableVisualStyles();
+   try{
+    Directory.CreateDirectory(root);
+    if(!File.Exists(Path.Combine(bin,"ok"))){
+     var splash=new Form{Text="Искра",StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(410,110),BackColor=Color.FromArgb(25,24,39),FormBorderStyle=FormBorderStyle.None};
+     splash.Controls.Add(new Label{Text="✦   Готовлю Искру к запуску…",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.White,Font=new Font("Segoe UI",14)});
+     if(!check){splash.Show();splash.Refresh();}
+     string tmp=bin+"-"+Guid.NewGuid();
+     Directory.CreateDirectory(tmp);
+     foreach(var n in new[]{"runtime","app"})using(var z=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream(n)))z.ExtractToDirectory(tmp);
+     File.WriteAllText(Path.Combine(tmp,"ok"),"2.0");
+     Directory.Move(tmp,bin);splash.Dispose();
+    }
+    AppDomain.CurrentDomain.AssemblyResolve+=(sender,e)=>{
+     var n=new AssemblyName(e.Name).Name;
+     return n=="Microsoft.Web.WebView2.Core"||n=="Microsoft.Web.WebView2.WinForms"?Assembly.LoadFrom(Path.Combine(bin,n+".dll")):null;
+    };
+    Environment.CurrentDirectory=bin;
+    Run();
+   }catch(Exception e){Fail(e);}
+  }
+ }
+ [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+ static void Run(){Application.Run(new Window());}
+ internal static void Fail(Exception e){
+ if(check)File.WriteAllText(Path.Combine(root,"error.txt"),e.ToString());
+ else MessageBox.Show("Не удалось открыть приложение. Проверь установку Microsoft Edge WebView2 Runtime.\n"+e.Message,"Искра");
+ Environment.ExitCode=1;
+ }
+}
+class Window:Form{
+ WebView2 view=new WebView2{Dock=DockStyle.Fill};
+ Process worker;
+ JavaScriptSerializer json=new JavaScriptSerializer();
+ string secret=Path.Combine(Program.root,"token.bin");
+ static UTF8Encoding utf=new UTF8Encoding(false);
+ public Window(){
+ Text="Искра  •  Local 2.0";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+ StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(820,600);Size=new Size(1090,780);
+ BackColor=Color.FromArgb(18,19,27); Controls.Add(view);Shown+=Open;
+ FormClosed+=(s,e)=>{if(worker!=null&&!worker.HasExited)worker.StandardInput.Close();};
+ }
+ async void Open(object sender,EventArgs args){
+ try{
+ CoreWebView2Environment.SetLoaderDllFolderPath(Program.bin);
+ var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.root,"browser"));
+ await view.EnsureCoreWebView2Async(env);
+ var w=view.CoreWebView2;
+ w.Settings.AreDevToolsEnabled=false;w.Settings.AreDefaultContextMenusEnabled=false;w.Settings.IsPasswordAutosaveEnabled=false;
+ w.NewWindowRequested+=(s,e)=>e.Handled=true;
+ w.NavigationStarting+=(s,e)=>{if(e.Uri!="about:blank"&&!e.Uri.StartsWith("data:text/html"))e.Cancel=true;};
+ w.WebMessageReceived+=Receive;
+ var p=new ProcessStartInfo(Path.Combine(Program.bin,"node.exe"),"desktop.js"){
+   WorkingDirectory=Program.bin,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=utf,StandardErrorEncoding=utf};
+ p.EnvironmentVariables["ISKRA_HOME"]=Program.root;
+ p.EnvironmentVariables["PATH"]=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".lmstudio","bin")+";"+Environment.GetEnvironmentVariable("PATH");
+ p.EnvironmentVariables.Remove("NODE_OPTIONS");if(Program.check)p.EnvironmentVariables["ISKRA_CHECK"]="1";
+ worker=new Process{StartInfo=p};
+ worker.OutputDataReceived+=(s,e)=>{if(e.Data!=null&&e.Data.StartsWith("{")&&!IsDisposed)BeginInvoke((Action)(()=>w.PostWebMessageAsJson(e.Data)));};
+ worker.Start();worker.BeginOutputReadLine();worker.BeginErrorReadLine();
+ w.NavigateToString(File.ReadAllText(Path.Combine(Program.bin,"ui.html")));
+ if(Program.check){
+ await Task.Delay(4000);
+ await w.ExecuteScriptAsync("document.getElementById('save').click()");
+ await Task.Delay(500);
+ using(var f=File.Create(Path.Combine(Program.root,"screen.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
+ File.WriteAllText(Path.Combine(Program.root,"test.json"),await w.ExecuteScriptAsync("document.body.innerText"));
+ Close();
+ }
+ }catch(Exception e){Program.Fail(e);Close();}
+ }
+ void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs e){
+ try{
+ var d=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(e.WebMessageAsJson);
+ string op=(string)d["op"];
+ if(op=="link"){
+ var u=new Uri((string)d["url"]);
+ if(u.Scheme=="https"&&(u.Host=="discord.com"||u.Host=="lmstudio.ai"||u.Host=="ollama.com"||u.Host=="github.com"))Process.Start(new ProcessStartInfo(u.AbsoluteUri){UseShellExecute=true});
+ return;
+ }
+ if(op=="eraseToken"){File.Delete(secret);return;}
+ if(op=="init")d["saved"]=File.Exists(secret);
+ if(op=="start"){
+ string t=((string)d["token"]).Trim();
+ if(t.Length>0)File.WriteAllBytes(secret,ProtectedData.Protect(utf.GetBytes(t),null,DataProtectionScope.CurrentUser));
+ else if(File.Exists(secret))d["token"]=utf.GetString(ProtectedData.Unprotect(File.ReadAllBytes(secret),null,DataProtectionScope.CurrentUser));
+ }
+ byte[] bytes=utf.GetBytes(json.Serialize(d)+"\n");
+ worker.StandardInput.BaseStream.Write(bytes,0,bytes.Length);worker.StandardInput.BaseStream.Flush();
+ }catch(Exception ex){view.CoreWebView2.PostWebMessageAsJson(json.Serialize(new {kind="error",text=ex.Message}));}
+ }
+}

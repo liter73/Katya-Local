@@ -51,8 +51,8 @@ function clear(s) {
 }
 function recent(s) {
   return db
-    .prepare("SELECT data FROM turns WHERE room=? ORDER BY id DESC LIMIT 8")
-    .all(channel(s))
+    .prepare("SELECT data FROM turns WHERE room=? ORDER BY id DESC LIMIT ?")
+    .all(channel(s), cfg.history ?? 8)
     .reverse()
     .map((x) => JSON.parse(x.data));
 }
@@ -69,8 +69,8 @@ function record(s, name, q, a) {
     }),
   );
   db.prepare(
-    "DELETE FROM turns WHERE room=? AND id NOT IN (SELECT id FROM turns WHERE room=? ORDER BY id DESC LIMIT 8)",
-  ).run(room, room);
+    "DELETE FROM turns WHERE room=? AND id NOT IN (SELECT id FROM turns WHERE room=? ORDER BY id DESC LIMIT ?)",
+  ).run(room, room, cfg.history ?? 8);
 }
 async function ready() {
   if (!cfg.native) return key;
@@ -100,16 +100,16 @@ async function ready() {
   }
   if (!models) throw Error("Модель не найдена в LM Studio");
   if (!models.length) {
-    if (!key.startsWith("qwen3.5-4b-claude-4.6-os"))
+    if (!cfg.context && !cfg.gpu && !key.startsWith("qwen3.5-4b-claude-4.6-os"))
       run("load", key, "--parallel", "1", "-y");
     else
-      for (const gpu of ["0.65", "0.35", "off"]) {
+      for (const gpu of cfg.gpu ? [cfg.gpu] : ["0.65", "0.35", "off"]) {
         try {
           run(
             "load",
             key,
             "--context-length",
-            "8192",
+            String(cfg.context || 8192),
             "--parallel",
             "1",
             "--gpu",
@@ -140,10 +140,10 @@ async function ask(
     d = read(scope);
   const context = JSON.stringify({
     name,
-    notes: d.notes,
-    publicProfile: read(profile(scope)).notes,
+    notes: cfg.memory === false ? [] : d.notes,
+    publicProfile: cfg.memory === false ? [] : read(profile(scope)).notes,
     id: scope.split("/").at(-1),
-    dialog: recent(scope),
+    dialog: cfg.memory === false ? [] : recent(scope),
     attachment: extra,
   });
   const input = [
@@ -158,7 +158,7 @@ async function ask(
     model,
     input,
     system_prompt:
-      fs.readFileSync("personality.txt", "utf8").slice(0, 2000) +
+      fs.readFileSync("personality.txt", "utf8").slice(0, 6000) +
       "\nСегодня " +
       new Date().toLocaleDateString("ru-RU") +
       (mode === "voice"
@@ -174,14 +174,19 @@ async function ask(
     reasoning: reasoning ? (deep ? "on" : "off") : undefined,
     temperature:
       mode.toLowerCase().endsWith("web") || (mode === "voice" && extra)
-        ? 0.25
+        ? (cfg.webTemp ?? 0.25)
         : deep
-          ? 0.6
-          : 0.78,
-    top_p: 0.93,
-    top_k: 20,
-    repeat_penalty: 1.05,
-    max_output_tokens: mode === "voice" ? 110 : deep ? 2400 : 1000,
+          ? (cfg.deepTemp ?? 0.6)
+          : (cfg.temp ?? 0.78),
+    top_p: cfg.topP ?? 0.93,
+    top_k: cfg.topK ?? 20,
+    repeat_penalty: cfg.penalty ?? 1.05,
+    max_output_tokens:
+      mode === "voice"
+        ? (cfg.spoken ?? 110)
+        : deep
+          ? (cfg.long ?? 2400)
+          : (cfg.length ?? 1000),
   };
   const content = image
     ? [
@@ -198,6 +203,7 @@ async function ask(
           { role: "user", content },
         ],
         temperature: payload.temperature,
+        top_p: payload.top_p,
         max_tokens: payload.max_output_tokens,
         stream: false,
       };
@@ -224,13 +230,14 @@ async function ask(
   d.history.push([question.slice(0, 600), answer.slice(0, 900)]);
   while (d.history.length > 12 || JSON.stringify(d.history).length > 3600)
     d.history.shift();
-  if (active()) {
+  if (active() && cfg.memory !== false) {
     save(scope, d);
     if (!mode.startsWith("private")) record(scope, name, question, answer);
   }
   return answer;
 }
 module.exports = {
+  cfg,
   profile,
   clear,
   record,

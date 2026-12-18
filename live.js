@@ -16,7 +16,7 @@ function close(s) {
 }
 function resetTimer(s) {
   clearTimeout(s.timer);
-  s.timer = setTimeout(() => close(s), 15 * 60000);
+  s.timer = setTimeout(() => close(s), (E.cfg.idle ?? 15) * 60000);
 }
 function remove(s, id) {
   const u = s.users.get(id);
@@ -39,21 +39,28 @@ async function capture(s, id) {
   const u = s.users.get(id);
   if (!u || u.stream || s.ch.guild.members.me.voice.channelId !== s.ch.id)
     return;
+  if (s.speaker && E.cfg.interrupt === false) return;
   if (s.speaker) {
     s.player.stop(true);
     s.speaker = null;
   }
   const stream = s.conn.receiver.subscribe(id, {
-    end: { behavior: V.EndBehaviorType.AfterSilence, duration: 750 },
+    end: {
+      behavior: V.EndBehaviorType.AfterSilence,
+      duration: E.cfg.pause ?? 750,
+    },
   });
   u.stream = stream;
   const decoder = new Opus(48000, 2, Opus.Application.VOIP);
   const buffers = [];
-  const timeout = setTimeout(() => stream.push(null), 22000);
+  const timeout = setTimeout(
+    () => stream.push(null),
+    ((E.cfg.seconds ?? 20) + 2) * 1000,
+  );
   try {
     for await (const packet of stream) {
       buffers.push(Buffer.from(decoder.decode(packet)));
-      if (buffers.length >= 1050) break;
+      if (buffers.length >= (E.cfg.seconds ?? 20) * 50) break;
     }
   } finally {
     clearTimeout(timeout);
@@ -71,7 +78,9 @@ async function capture(s, id) {
     if (!active()) return;
     let q = await asr.transcribe(Buffer.concat(buffers));
     if (!q || !active()) return;
-    const web = /^(?:искра )?найди (новости |в интернете )?(.+)$/i.exec(q);
+    const web =
+      E.cfg.search !== false &&
+      /^(?:искра )?найди (новости |в интернете )?(.+)$/i.exec(q);
     let extra = "";
     if (web) {
       const items = await require("./search").find(
@@ -165,7 +174,7 @@ async function command(i, queue) {
       if (s.users.get(id) === u) remove(s, id);
       return "Подключение отменено.";
     }
-    return "Слушаю тебя до /leave или выхода из канала. Говори до 20 секунд, меня можно перебить. Текст хранится в памяти голосового канала. Для очистки вызови /forget в чате голосового канала. Ответ слышат все. «Найди …» отправляет запрос в Bing, «найди новости …» в Google Новости.";
+    return `Слушаю до /leave или выхода. До ${E.cfg.seconds ?? 20} секунд на фразу. Ответ слышат все. ${E.cfg.memory === false ? "" : "Текст хранится в памяти канала."} ${E.cfg.search === false ? "" : "«Найди …» отправляет запрос в поисковик."}`;
   } catch (e) {
     if (s.users.get(id) === u) remove(s, id);
     throw e;

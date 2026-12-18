@@ -1,0 +1,46 @@
+﻿$ErrorActionPreference='Stop'
+Set-Location $PSScriptRoot
+$dist=New-Item -ItemType Directory -Force dist
+function Get-Package($url,$file,$hash){
+ if(!(Test-Path $file)){curl.exe -fsSL --retry 2 $url -o $file}
+ if((Get-FileHash $file).Hash -ne $hash){throw "Checksum mismatch $file"}
+}
+Get-Package 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3537.50/microsoft.web.webview2.1.0.3537.50.nupkg' dist/wv.zip '5EA526BBD728ADDA0DA4D31219267E96460494A427E4894C4E09D9F320F4B9AA'
+Get-Package 'https://nodejs.org/dist/v24.14.0/node-v24.14.0-win-x64.zip' dist/node.zip '313fa40c0d7b18575821de8cb17483031fe07d95de5994f6f435f3b345f85c66'
+$stage=New-Item -ItemType Directory -Path (Join-Path $dist ([guid]::NewGuid().ToString()))
+tar -xf dist/wv.zip -C $stage lib/net462 runtimes/win-x64/native LICENSE.txt
+tar -xf dist/node.zip -C $stage node-v24.14.0-win-x64/node.exe node-v24.14.0-win-x64/LICENSE
+Copy-Item "$stage/node-v24.14.0-win-x64/node.exe","$stage/lib/net462/Microsoft.Web.WebView2.Core.dll","$stage/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$stage/runtimes/win-x64/native/WebView2Loader.dll" $stage
+Copy-Item "$stage/node-v24.14.0-win-x64/LICENSE" "$stage/NODE-LICENSE.txt"
+Copy-Item admin.js,asr.js,bot.js,engine.js,live.js,search.js,voice.js,desktop.js,ui.html,personality.txt,speech.ps1,package*.json $stage
+$hash=(Get-FileHash package-lock.json).Hash
+if(!(Test-Path dist/runtime.zip) -or !(Test-Path dist/runtime.hash) -or (Get-Content dist/runtime.hash) -ne $hash){
+ Push-Location $stage
+ try{
+ npm.cmd ci --omit=dev --ignore-scripts --no-audit --no-fund
+ if($LASTEXITCODE){throw 'npm failed'}
+ tar.exe -a -cf ../runtime.zip node_modules node.exe *dll *LICENSE.txt
+ if($LASTEXITCODE){throw 'Archive failed'}
+ $hash|Set-Content ../runtime.hash
+ }finally{Pop-Location}
+}
+Push-Location $stage
+try{
+ tar.exe -a -cf ../app.zip *.js *.html personality.txt speech.ps1 package.json
+ if($LASTEXITCODE){throw 'Archive failed'}
+}finally{Pop-Location}
+Add-Type -AssemblyName System.Drawing
+$img=[Drawing.Bitmap]::new(64,64)
+$g=[Drawing.Graphics]::FromImage($img)
+$g.SmoothingMode='AntiAlias'
+$g.FillEllipse([Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(100,69,235)),1,1,62,62)
+$points=@('32,7','39,25','57,32','39,39','32,57','25,39','7,32','25,25') | ForEach-Object {[Drawing.Point]$_}
+$g.FillPolygon([Drawing.Brushes]::White,[Drawing.Point[]]$points)
+$f=[IO.File]::Create("$dist/Iskra.ico")
+[Drawing.Icon]::FromHandle($img.GetHicon()).Save($f)
+$f.Close()
+if($env:BUILD_RUNTIME){return}
+$compiler="$env:windir/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /out:dist/Iskra.exe /win32icon:dist/Iskra.ico /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll /r:System.Security.dll "/r:$stage/Microsoft.Web.WebView2.Core.dll" "/r:$stage/Microsoft.Web.WebView2.WinForms.dll" /resource:dist/runtime.zip,runtime /resource:dist/app.zip,app Desktop.cs
+if($LASTEXITCODE){throw 'C# compile failed'}
+Get-FileHash dist/Iskra.exe

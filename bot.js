@@ -90,7 +90,7 @@ const commands = Object.entries(cmds).map(([name, description]) => {
 let count = 0,
   tail = Promise.resolve();
 function queue(fn) {
-  if (count >= 12) throw Error("Очередь заполнена");
+  if (count >= (E.cfg.queue ?? 12)) throw Error("Очередь заполнена");
   count++;
   const task = tail.then(fn).finally(() => count--);
   tail = task.catch(() => {});
@@ -137,12 +137,13 @@ function failure(e) {
     e.code || e.name,
     String(e.message).split("\n")[0].slice(0, 120),
   );
-  return count >= 12
+  return count >= (E.cfg.queue ?? 12)
     ? "Очередь заполнена. Попробуй чуть позже."
     : "Не получилось. Проверь права бота, формат файла и окно запуска.";
 }
 client.on("voiceStateUpdate", live.changed);
 client.on("messageCreate", async (m) => {
+  if (!m.guildId && E.cfg.dm === false) return;
   if (m.author.bot || m.webhookId || m.system) return;
   try {
     if (
@@ -189,6 +190,19 @@ client.on("messageCreate", async (m) => {
   }
 });
 async function action(i) {
+  if (!i.guildId && E.cfg.dm === false) return "Личные сообщения отключены.";
+  if (
+    i.commandName === "admin" &&
+    (E.cfg.admin === false ||
+      E.cfg.disabled?.includes(i.options.getSubcommand()))
+  )
+    return "Модерация отключена.";
+  if (i.commandName === "search" && E.cfg.search === false)
+    return "Поиск отключён.";
+  if (["join", "say", "voice"].includes(i.commandName) && E.cfg.voice === false)
+    return "Голос отключён.";
+  if (["remember", "memory"].includes(i.commandName) && E.cfg.memory === false)
+    return "Память отключена.";
   if (i.commandName === "admin") return admin.admin(i);
   const n = i.commandName,
     t = i.options.getString("text"),
@@ -207,6 +221,7 @@ async function action(i) {
     return (
       "Discord " + client.ws.ping + " мс. Запросов в очереди и работе: " + count
     );
+  if (n === "chat") setImmediate(channels);
   if (n === "chat")
     return i.inGuild() &&
       i.memberPermissions.has(D.PermissionFlagsBits.ManageChannels)
@@ -328,8 +343,41 @@ client.on("interactionCreate", async (i) => {
     if (i.deferred) await i.editReply(msg).catch(() => {});
   }
 });
+function channels() {
+  if (!process.send || !client.isReady()) return;
+  const items = [];
+  for (const g of client.guilds.cache.values())
+    for (const ch of g.channels.cache.values()) {
+      if (
+        ch.type === D.ChannelType.GuildText &&
+        ch.permissionsFor(g.members.me)?.has(["ViewChannel", "SendMessages"])
+      )
+        items.push({
+          name: g.name + " / #" + ch.name,
+          id: ch.id,
+          enabled: E.room(ch.id),
+        });
+    }
+  process.send({ kind: "channels", items });
+}
+if (process.send) {
+  process.on("disconnect", () => process.exit());
+  process.on("message", (m) => {
+    if (
+      m.op === "channel" &&
+      client.channels.cache.has(m.id) &&
+      E.room(m.id) !== m.enabled
+    )
+      E.room(m.id, true);
+    channels();
+  });
+  client.on("guildCreate", channels);
+}
 client.once("clientReady", async (c) => {
+  channels();
   console.log("Онлайн:", c.user.tag);
+  if (E.cfg.status)
+    c.user.setActivity(E.cfg.status, { type: D.ActivityType.Playing });
   console.log(
     c.generateInvite({
       scopes: ["bot", "applications.commands"],
@@ -377,6 +425,7 @@ client.on("shardDisconnect", (e) => {
     console.error("Включи Message Content Intent и перезапусти бота");
 });
 if (require.main === module) {
+  if (E.cfg.sapi) process.env.ISKRA_SAPI = "1";
   const token =
     process.env.DISCORD_TOKEN ||
     require("node:fs").readFileSync(0, "utf8").trim();
@@ -388,6 +437,7 @@ if (require.main === module) {
       failure(e);
       client.destroy();
       process.exitCode = 1;
+      if (process.connected) process.disconnect();
     });
 }
 module.exports = { commands, scope, queue, chunks, action };
