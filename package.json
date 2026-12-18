@@ -1,0 +1,21 @@
+{
+  "name": "iskra-local",
+  "version": "1.1.0",
+  "description": "Local Discord companion with Russian voice chat, moderation and keyless search",
+  "main": "bot.js",
+  "scripts": {
+    "test": "node test.js",
+    "start": "node bot.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@discordjs/voice": "^0.19.2",
+    "discord.js": "^14.28.1",
+    "fast-xml-parser": "^5.12.1",
+    "opusscript": "^0.0.8",
+    "sherpa-onnx-node": "1.13.8"
+  }
+}

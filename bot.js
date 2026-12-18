@@ -1,0 +1,393 @@
+const D = require("discord.js"),
+  E = require("./engine");
+const { speak } = require("./voice");
+const live = require("./live"),
+  admin = require("./admin");
+const {
+  Guilds,
+  GuildMessages,
+  DirectMessages,
+  MessageContent,
+  GuildVoiceStates,
+} = D.GatewayIntentBits;
+const client = new D.Client({
+  intents: [
+    Guilds,
+    GuildMessages,
+    DirectMessages,
+    MessageContent,
+    GuildVoiceStates,
+  ],
+  partials: [D.Partials.Channel],
+  allowedMentions: { parse: [], repliedUser: false },
+});
+const cmds = {
+  join: "Слушать мою речь локально и отвечать вслух. Текст сохраняется",
+  leave: "Перестать слушать меня",
+  search: "Найти в интернете. Начни с «новости» для Google Новостей",
+  admin: "Управление сервером и модерация",
+  ask: "Спросить Искру",
+  think: "Подумать над сложным вопросом",
+  remember:
+    "Факт здесь. Начни с + для общего профиля сервера, один + удаляет профиль",
+  memory: "Показать мои заметки и размер истории",
+  forget: "Удалить мою историю и заметки здесь",
+  reset: "Очистить диалог, сохранив заметки",
+  chat: "Включить или выключить ответы без упоминания",
+  say: "Озвучить текст в вашем голосовом канале",
+  voice: "Ответить голосом на вопрос",
+  poll: "Создать опрос на сутки",
+  thread: "Начать ветку",
+  help: "Как общаться с Искрой",
+  ping: "Проверить связь",
+};
+const commands = Object.entries(cmds).map(([name, description]) => {
+  if (name === "admin") return admin.command;
+  const c = new D.SlashCommandBuilder()
+    .setName(name)
+    .setDescription(description);
+  if (
+    [
+      "ask",
+      "think",
+      "remember",
+      "say",
+      "voice",
+      "poll",
+      "thread",
+      "search",
+    ].includes(name)
+  )
+    c.addStringOption((o) =>
+      o
+        .setName("text")
+        .setDescription(
+          name === "poll" ? "Вопрос | Вариант 1 | Вариант 2" : "Текст",
+        )
+        .setRequired(true)
+        .setMaxLength({ remember: 180, thread: 90, say: 500 }[name] || 1800),
+    );
+  if (["ask", "think"].includes(name))
+    c.addAttachmentOption((o) =>
+      o.setName("file").setDescription("Изображение или текстовый файл"),
+    );
+  if (name === "leave")
+    c.addBooleanOption((o) =>
+      o
+        .setName("all")
+        .setDescription(
+          "Отключить всех. Требуется право перемещения участников",
+        ),
+    );
+  if (
+    ["chat", "say", "voice", "thread", "poll", "join", "leave"].includes(name)
+  )
+    c.setDMPermission(false);
+  if (name === "chat")
+    c.setDefaultMemberPermissions(D.PermissionFlagsBits.ManageChannels);
+  return c.toJSON();
+});
+let count = 0,
+  tail = Promise.resolve();
+function queue(fn) {
+  if (count >= 12) throw Error("Очередь заполнена");
+  count++;
+  const task = tail.then(fn).finally(() => count--);
+  tail = task.catch(() => {});
+  return task;
+}
+const scope = (x, u) => [x.guildId || "dm", x.channelId, u.id].join("/");
+async function attachment(a) {
+  if (!a) return [];
+  const url = new URL(a.url);
+  const mime = a.contentType?.split(";")[0];
+  const pic = ["image/png", "image/jpeg", "image/webp"].includes(mime);
+  if (
+    url.hostname !== "cdn.discordapp.com" ||
+    url.protocol !== "https:" ||
+    a.size > (pic ? 5000000 : 100000) ||
+    (!pic && !/\.(txt|md|json|csv|js|py|log)$/i.test(a.name))
+  )
+    throw Error("Формат или размер вложения");
+  const r = await fetch(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!r.ok) throw Error("Ошибка вложения");
+  const b = Buffer.from(await r.arrayBuffer());
+  return pic
+    ? ["data:" + mime + ";base64," + b.toString("base64")]
+    : [null, b.toString("utf8").slice(0, 2400)];
+}
+async function chunks(answer, send) {
+  const chars = Array.from(answer);
+  while (chars.length) {
+    let end = 0,
+      len = 0,
+      br = 0;
+    while (end < chars.length && len + chars[end].length <= 1950) {
+      len += chars[end].length;
+      if (chars[end++] === "\n") br = end;
+    }
+    await send(chars.splice(0, end < chars.length && br ? br : end).join(""));
+  }
+}
+function failure(e) {
+  console.error(
+    e.code || e.name,
+    String(e.message).split("\n")[0].slice(0, 120),
+  );
+  return count >= 12
+    ? "Очередь заполнена. Попробуй чуть позже."
+    : "Не получилось. Проверь права бота, формат файла и окно запуска.";
+}
+client.on("voiceStateUpdate", live.changed);
+client.on("messageCreate", async (m) => {
+  if (m.author.bot || m.webhookId || m.system) return;
+  try {
+    if (
+      m.guildId &&
+      !m.mentions.users.has(client.user.id) &&
+      !E.room(m.channelId) &&
+      !(
+        m.reference?.messageId &&
+        m.channel.messages.cache.get(m.reference.messageId)?.author.id ===
+          client.user.id
+      )
+    )
+      return;
+    const q = m.content
+      .replaceAll(new RegExp("<@!?" + client.user.id + ">", "g"), "")
+      .trim()
+      .slice(0, 1800);
+    if (!q && !m.attachments.size && !m.mentions.users.has(client.user.id))
+      return;
+    const typing = () => m.channel.sendTyping().catch(() => {});
+    typing();
+    const timer = setInterval(typing, 8000);
+    try {
+      const answer = await queue(async () =>
+        E.ask(
+          scope(m, m.author),
+          m.member?.displayName || m.author.displayName,
+          q || (m.attachments.size ? "Опиши вложение" : "Привет"),
+          false,
+          ...(await attachment(m.attachments.first())),
+        ),
+      );
+      if (
+        answer.length < 10 &&
+        /^\p{Extended_Pictographic}\uFE0F?$/u.test(answer)
+      )
+        await m.react(answer).catch(() => {});
+      await chunks(answer, (t) => m.reply(t));
+    } finally {
+      clearInterval(timer);
+    }
+  } catch (e) {
+    await m.reply(failure(e)).catch(() => {});
+  }
+});
+async function action(i) {
+  if (i.commandName === "admin") return admin.admin(i);
+  const n = i.commandName,
+    t = i.options.getString("text"),
+    s = scope(i, i.user);
+  if (["join", "leave"].includes(n)) return live.command(i, queue);
+  if (n === "search")
+    return queue(() => require("./search").search(t, s, i.user.displayName));
+  if (n === "help")
+    return (
+      "Пиши в личку или упомяни меня. Можно прикрепить картинку или текст. Помню последние реплики отдельно для каждого пользователя и канала.\n" +
+      Object.entries(cmds)
+        .map(([k, v]) => "/" + k + " — " + v)
+        .join("\n")
+    );
+  if (n === "ping")
+    return (
+      "Discord " + client.ws.ping + " мс. Запросов в очереди и работе: " + count
+    );
+  if (n === "chat")
+    return i.inGuild() &&
+      i.memberPermissions.has(D.PermissionFlagsBits.ManageChannels)
+      ? E.room(i.channelId, true)
+        ? "Теперь отвечаю всем в этом канале."
+        : "Снова отвечаю по упоминанию."
+      : "Нужно право управления каналом.";
+  if (n === "thread") {
+    if (!i.memberPermissions?.has("CreatePublicThreads"))
+      return "Требуется право создавать ветки.";
+    const th = await i.channel.threads.create({
+      name: t,
+      type: D.ChannelType.PublicThread,
+    });
+    return "Ветка " + th;
+  }
+  if (n === "poll") {
+    if (!i.memberPermissions?.has("SendPolls"))
+      return "Требуется право создавать опросы.";
+    const [question, ...opts] = t.split("|").map((x) => x.trim());
+    if (
+      !question ||
+      question.length > 300 ||
+      opts.length < 2 ||
+      opts.length > 10 ||
+      opts.some((x) => !x || x.length > 55)
+    )
+      return "Введи вопрос и 2–10 вариантов до 55 символов через |";
+    await i.channel.send({
+      poll: {
+        question: { text: question },
+        answers: opts.map((text) => ({ text })),
+        duration: 24,
+        allowMultiselect: false,
+      },
+    });
+    return "Опрос опубликован.";
+  }
+  const voice = ["say", "voice"].includes(n);
+  const ch = voice && i.guild?.members.cache.get(i.user.id)?.voice.channel;
+  if (voice && ch?.type !== D.ChannelType.GuildVoice)
+    return "Сначала зайди в обычный голосовой канал.";
+  return queue(async () => {
+    if (voice && live.sessions.has(i.guildId))
+      return "Сейчас идёт разговор. Используй /join.";
+    const d = E.read(s);
+    if (n === "remember" && t.startsWith("+") && i.guildId) {
+      E.save(E.profile(s), {
+        history: [],
+        notes: t.slice(1).trim() ? [t.slice(1).trim()] : [],
+      });
+      return t.trim() === "+"
+        ? "Профиль удалён."
+        : "Профиль обновлён. Он доступен во всех каналах сервера.";
+    }
+    if (n === "forget") {
+      E.forget(s);
+      return "История и заметки удалены из локальной памяти.";
+    }
+    if (n === "reset") {
+      E.clear(s);
+      E.save(s, { ...d, history: [] });
+      return "Диалог очищен.";
+    }
+    if (n === "memory")
+      return (
+        "Профиль сервера: " +
+        (E.read(E.profile(s)).notes[0] || "нет") +
+        "\nПар реплик: " +
+        d.history.length +
+        "\n" +
+        (d.notes.join("\n") || "Заметок пока нет.")
+      );
+    if (n === "remember") {
+      d.notes.push(t);
+      if (d.notes.length > 8)
+        return "Уже есть 8 заметок. /forget удалит их вместе с историей.";
+      E.save(s, d);
+      return "Запомнила. Могу упомянуть это в ответах здесь.";
+    }
+    const a =
+      n === "say"
+        ? t
+        : await E.ask(
+            voice ? [i.guildId, ch.id, i.user.id].join("/") : s,
+            i.user.displayName,
+            t,
+            n === "think",
+            ...(await attachment(i.options.getAttachment("file"))),
+          );
+    if (voice) {
+      if (live.sessions.has(i.guildId) || !ch.members.has(i.user.id))
+        return "Голосовой канал занят или изменился.";
+      await speak(ch, a);
+    }
+    return voice
+      ? "Озвучила первые " + Math.min(500, a.length) + " символов.\n" + a
+      : a;
+  });
+}
+client.on("interactionCreate", async (i) => {
+  if (!i.isChatInputCommand() || !cmds[i.commandName]) return;
+  try {
+    const visible = ["ask", "think"].includes(i.commandName);
+    await i.deferReply(visible ? {} : { flags: D.MessageFlags.Ephemeral });
+    let first = true;
+    await chunks(await action(i), async (t) => {
+      if (first) await i.editReply(t);
+      else
+        await i.followUp(
+          visible
+            ? { content: t }
+            : { content: t, flags: D.MessageFlags.Ephemeral },
+        );
+      first = false;
+    });
+  } catch (e) {
+    const msg = failure(e);
+    if (i.deferred) await i.editReply(msg).catch(() => {});
+  }
+});
+client.once("clientReady", async (c) => {
+  console.log("Онлайн:", c.user.tag);
+  console.log(
+    c.generateInvite({
+      scopes: ["bot", "applications.commands"],
+      permissions: [
+        "ViewChannel",
+        "SendMessages",
+        "SendMessagesInThreads",
+        "ReadMessageHistory",
+        "AddReactions",
+        "CreatePublicThreads",
+        "SendPolls",
+        "Connect",
+        "Speak",
+      ],
+    }),
+  );
+  try {
+    console.log(
+      "Дополнительная ссылка для модерации (выдавай только нужные права):",
+      c.generateInvite({
+        scopes: ["bot", "applications.commands"],
+        permissions: [
+          ...new Set(Object.values(admin.specs).map((x) => x[0])),
+          "ViewChannel",
+          "SendMessages",
+          "SendMessagesInThreads",
+          "ReadMessageHistory",
+          "AddReactions",
+          "CreatePublicThreads",
+          "SendPolls",
+          "Connect",
+          "Speak",
+        ],
+      }),
+    );
+    for (const cmd of commands) await c.application.commands.create(cmd);
+    console.log("Команды готовы");
+  } catch (e) {
+    failure(e);
+  }
+});
+client.on("error", failure);
+client.on("shardDisconnect", (e) => {
+  if (e.code === 4014)
+    console.error("Включи Message Content Intent и перезапусти бота");
+});
+if (require.main === module) {
+  const token =
+    process.env.DISCORD_TOKEN ||
+    require("node:fs").readFileSync(0, "utf8").trim();
+  delete process.env.DISCORD_TOKEN;
+  client
+    .login(token)
+    .then(() => E.ready())
+    .catch((e) => {
+      failure(e);
+      client.destroy();
+      process.exitCode = 1;
+    });
+}
+module.exports = { commands, scope, queue, chunks, action };
