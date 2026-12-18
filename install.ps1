@@ -13,7 +13,7 @@ function Install-Archive($folder,$url,$hash,$check){
 }
 $node='node-v24.24.0-win-x64'
 $env:Path="$PWD\$node;$HOME\.lmstudio\bin;$env:Path"
-if(!(Get-Command node.exe -ErrorAction SilentlyContinue) -or [int](node -p "process.versions.node.split('.')[0]") -lt 24 -or !(Get-Command npm.cmd -ErrorAction SilentlyContinue)){
+if(!(Get-Command node.exe -ErrorAction SilentlyContinue) -or (node -p "typeof require('node:sqlite').DatabaseSync.prototype.deserialize") -ne 'function' -or !(Get-Command npm.cmd -ErrorAction SilentlyContinue)){
  Install-Archive $node "https://nodejs.org/dist/v24.24.0/$node.zip" '97CDE0E6F2BFC44422CDB37EA507CA06F257B8BD70852EE532D44684E46561FC' 'node.exe'
 }
 if(!(Test-Path node_modules/.katya) -or (Get-Content node_modules/.katya) -ne (Get-FileHash package-lock.json).Hash){

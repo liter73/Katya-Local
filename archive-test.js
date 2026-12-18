@@ -36,6 +36,7 @@ try {
     "g/c/1",
     JSON.stringify({ at: Date.now(), name: "Александр" }),
   );
+  db.close();
   assert.equal(list().total, 13);
   assert.equal(list({ page: 1 }).rows.length, 5);
   assert.equal(list({ type: "profile" }).total, 1);
@@ -58,11 +59,13 @@ try {
   const last = list({}, change(next, "name")).rows[0];
   assert(!last.name);
   list({}, change(last, "history"));
-  assert.equal(db.prepare("SELECT count(*) n FROM turns").get().n, 0);
+  require("./vault").use(file, false, (conn) =>
+    assert.equal(conn.prepare("SELECT count(*) n FROM turns").get().n, 0),
+  );
   assert.equal(list({ type: "history" }).total, 1);
-  db.close();
 } finally {
   fs.rmSync(file, { force: true });
+  fs.rmSync(file + ".lock", { force: true });
   fs.rmdirSync(dir);
 }
 const first = {

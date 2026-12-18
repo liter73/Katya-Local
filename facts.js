@@ -1,4 +1,3 @@
-// Extract only narrow first-person declarations. Model output never writes facts.
 const G = require("./guard");
 const { introduced } = require("./people");
 function shared(ch) {
@@ -49,11 +48,12 @@ const rules = [
   ],
   ["like", /^(?:я )?(?:очень )?(люблю|не люблю|предпочитаю|обожаю) (.+)$/i, ""],
 ];
-function extract(q) {
+function candidates(q, flexible) {
   if (
     !q ||
     q.length > 500 ||
     !G.safeNote(q) ||
+    !validMessage(q) ||
     /[<>{}"«»\x60@?]|(?:не запоминай|между нами|секрет|в шутку|представь|допустим|если бы|цитата)/i.test(
       q,
     )
@@ -75,6 +75,7 @@ function extract(q) {
       found.push({ key: "name", text: "Меня зовут " + name });
       continue;
     }
+    const before = found.length;
     for (const [kind, re, label] of rules) {
       const match = re.exec(t);
       if (!match) continue;
@@ -102,8 +103,65 @@ function extract(q) {
       if (valid(text)) found.push({ key, text });
       break;
     }
+    // A score can select a verbatim first-person statement, never model-written text.
+    if (
+      flexible &&
+      before === found.length &&
+      t.length >= 9 &&
+      /(?:^| )(?:я|мне|меня|мой|моя|моё|мои|мечтаю|коллекционирую|планирую|тренируюсь|учусь|пишу|рисую|собираю)(?: |$)/i.test(
+        t,
+      ) &&
+      !/(?:^| )(?:ты|тебе|тебя|он|она|они|его|её|сегодня|вчера|завтра|сейчас|зовут|зови|ответь|всегда отвечай|система|system|assistant|роль|оценка|балл)(?: |$)|[:/\\]/i.test(
+        t,
+      )
+    )
+      found.push({
+        key:
+          "quote:" +
+          require("node:crypto")
+            .createHash("sha256")
+            .update(t.toLowerCase())
+            .digest("hex"),
+        text: t,
+        quote: true,
+      });
   }
   return found.slice(0, 4);
+}
+function validMessage(q) {
+  return !/(?:не (?:сохраняй|записывай|запоминай)|никому|между нами|парол|секрет|токен|телефон|адрес|диагноз|паспорт|(?:\d[\s()+-]*){5})/i.test(
+    q,
+  );
+}
+const extract = (q) => candidates(q, false);
+async function select(q, score) {
+  if (!score) return extract(q);
+  const all = candidates(q, true);
+  const names = all.filter((x) => x.key === "name");
+  const items = all.filter((x) => x.key !== "name");
+  if (!items.length) return names;
+  let scores;
+  try {
+    scores = JSON.parse(
+      (await score(items.map((x) => x.text)))
+        .trim()
+        .replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi, ""),
+    );
+  } catch {
+    return extract(q);
+  }
+  if (items.length === 1 && Number.isInteger(scores)) scores = [scores];
+  if (
+    !Array.isArray(scores) ||
+    scores.length !== items.length ||
+    !scores.every((n) => Number.isInteger(n) && n >= 0 && n <= 10)
+  )
+    return extract(q);
+  return names.concat(
+    items
+      .map((item, i) => ({ ...item, importance: scores[i] }))
+      .filter((x) => x.importance >= 7),
+  );
 }
 function merge(d, items, voice) {
   const facts = d.facts || [];
@@ -118,8 +176,20 @@ function merge(d, items, voice) {
       facts.splice(idx, 1);
     }
     if (facts.length >= 16) {
-      const first = facts.findIndex((x) => !x.edited && x.key !== "name");
-      if (first < 0) continue;
+      let first = -1;
+      for (const [i, x] of facts.entries())
+        if (
+          !x.edited &&
+          x.key !== "name" &&
+          (first < 0 || (x.importance ?? 7) < (facts[first].importance ?? 7))
+        )
+          first = i;
+      if (
+        first < 0 ||
+        (f.key !== "name" &&
+          (facts[first].importance ?? 7) > (f.importance ?? 7))
+      )
+        continue;
       facts.splice(first, 1);
     }
     facts.push({ ...f, at: Date.now(), source: voice ? "voice" : "text" });
@@ -134,4 +204,4 @@ function edit(f, value) {
     throw Error("Используй форму «Меня зовут Анна».");
   return { ...f, text, edited: true, at: Date.now() };
 }
-module.exports = { extract, merge, edit, shared, valid };
+module.exports = { select, extract, merge, edit, shared, valid };

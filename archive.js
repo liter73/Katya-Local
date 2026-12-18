@@ -1,20 +1,15 @@
 const Facts = require("./facts");
 // Read the bot's SQLite file only on demand. Never send full database dumps to WebView.
 const fs = require("node:fs");
-const { DatabaseSync } = require("node:sqlite");
+const vault = require("./vault");
 const { createHash } = require("node:crypto");
 const G = require("./guard");
 const version = (data) => createHash("sha256").update(data).digest("hex");
-function archive(
-  query = {},
-  remove = null,
-  file = fs.existsSync("iskra.db") ? "iskra.db" : "katya.db",
-) {
+function archive(query = {}, remove = null, file = vault.filename()) {
   const size = 8;
   const empty = { rows: [], page: 0, total: 0, pages: 1 };
   if (!fs.existsSync(file)) return empty;
-  const db = new DatabaseSync(file, { readOnly: !remove });
-  try {
+  const result = vault.use(file, !!remove, (db) => {
     db.exec("PRAGMA busy_timeout=1000");
     const table = (t) =>
       db
@@ -147,11 +142,10 @@ function archive(
     }
     db.exec("COMMIT");
     const pages = Math.max(1, Math.ceil(total / size));
-    if (page >= pages)
-      return archive({ ...query, page: pages - 1 }, null, file);
     return { rows, total, page, pages };
-  } finally {
-    db.close();
-  }
+  });
+  return result.page >= result.pages
+    ? archive({ ...query, page: result.pages - 1 }, null, file)
+    : result;
 }
 module.exports = { archive };

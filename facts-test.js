@@ -123,5 +123,6 @@ run()
   .finally(() => {
     E.closeDatabase();
     fs.rmSync(file, { force: true });
+    fs.rmSync(file + ".lock", { force: true });
     fs.rmdirSync(dir);
   });

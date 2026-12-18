@@ -96,7 +96,7 @@ const stale = (t) =>
   !G.safeNote(t.said) ||
   !G.safeNote(t.reply) ||
   Date.now() - t.at > 30 * 60000 ||
-  /(?:я\s+(?:не\s+)?(?:ии|бот|человек|нейросеть)|как языковая модель)/i.test(
+  /(?:я\s+(?:не\s+)?(?:ии|бот|человек|нейросеть)|(?:как|я)[ ,—-]+(?:большая |крупная )?языковая модель)/i.test(
     t.reply,
   );
 function transcript(turns, current, uid, budget = 1500) {
@@ -129,6 +129,12 @@ function transcript(turns, current, uid, budget = 1500) {
 // Hardware details are neither provided to the model nor inferred from its role.
 function hardware(q) {
   const text = one(q).toLowerCase();
+  if (
+    /^(?:а |что такое |что за |зачем нужен )?(?:раздел )?odm[_ -]dlkm(?:\.img)?[?!. ]*$/.test(
+      text,
+    )
+  )
+    return "odm_dlkm — раздел Android с загружаемыми модулями ядра для конкретного устройства. Их можно обновлять отдельно от раздела odm.";
   if (
     text.length > 125 ||
     /подойд|нужн|посовет|порекоменду|достаточ|хватит|сравни|можно ли|если|для |как (?:проверить|узнать|посмотреть)/.test(
@@ -356,7 +362,10 @@ function prompt({
     rules.push("Постоянные факты: " + G.clean(config.pinned).slice(0, 240));
   const blocks = [];
   if (notes.length && !selfTech)
-    blocks.push(["Факты от собеседника о себе: ", G.ranked(notes, q).join("; ")]);
+    blocks.push([
+      "Факты от собеседника о себе: ",
+      G.ranked(notes, q).join("; "),
+    ]);
   if (extra) blocks.push([web ? "Источники: " : "Вложение: ", extra]);
   if (history && !selfTech)
     blocks.push([
@@ -405,7 +414,7 @@ function derailment(q, a) {
       q,
     ) &&
     !a.includes("\x60") &&
-    /(?:^|[.!?]\s+)(?:но |вообще[- ]то )?я[ ,—-]+(?:(?:не )?(?:ии|нейросеть|бот|искусственный интеллект|языковая модель)(?=$|[.,! —-])|(?:живой |обычный |реальный |просто )?человек(?:[.,! ]|$))/i.test(
+    /(?:^|[.!?]\s+)(?:но |вообще[- ]то )?я[ ,—-]+(?:(?:не )?(?:ии|нейросеть|бот|искусственный интеллект|(?:большая |крупная |генеративная )?языковая модель)(?=$|[.,! —-])|(?:живой |обычный |реальный |просто )?человек(?:[.,! ]|$))/i.test(
       a,
     )
   );

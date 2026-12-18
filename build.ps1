@@ -13,7 +13,7 @@ tar -xf dist/wv.zip -C $stage lib/net462 runtimes/win-x64/native LICENSE.txt
 tar -xf dist/node-24.24.zip -C $stage node-v24.24.0-win-x64/node.exe node-v24.24.0-win-x64/LICENSE
 Copy-Item "$stage/node-v24.24.0-win-x64/node.exe","$stage/lib/net462/Microsoft.Web.WebView2.Core.dll","$stage/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$stage/runtimes/win-x64/native/WebView2Loader.dll" $stage
 Copy-Item "$stage/node-v24.24.0-win-x64/LICENSE" "$stage/NODE-LICENSE.txt"
-Copy-Item boundary.js,facts.js,archive.js,people.js,tuning.js,guard.js,conversation.js,participation.js,admin.js,asr.js,bot.js,engine.js,live.js,search.js,voice.js,desktop.js,ui.html,personality.txt,speech.ps1,package*.json $stage
+Copy-Item vault.js,boundary.js,facts.js,archive.js,people.js,tuning.js,guard.js,conversation.js,participation.js,admin.js,asr.js,bot.js,engine.js,live.js,search.js,voice.js,desktop.js,ui.html,personality.txt,speech.ps1,package*.json $stage
 $hash=(Get-FileHash package-lock.json).Hash+(Get-FileHash dist/node-24.24.zip).Hash+(Get-FileHash dist/wv.zip).Hash
 if(!(Test-Path dist/runtime.zip) -or !(Test-Path dist/runtime.hash) -or (Get-Content dist/runtime.hash) -ne ($hash+(Get-FileHash dist/runtime.zip).Hash)){
  Push-Location $stage

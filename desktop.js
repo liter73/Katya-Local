@@ -223,6 +223,7 @@ async function handle({ op, c, token, saved, id, enabled }) {
         saved,
         defaults,
       });
+      require("./vault").migrate();
       if (!process.env.KATYA_CHECK && config().voice !== false) voices();
       break;
     case "scan":
@@ -263,13 +264,15 @@ async function handle({ op, c, token, saved, id, enabled }) {
     }
     case "clear": {
       if (bot) throw Error("Останови бота перед очисткой.");
-      const db = new (require("node:sqlite").DatabaseSync)(
-        fs.existsSync("iskra.db") ? "iskra.db" : "katya.db",
-      );
-      for (const t of ["memory", "turns"])
-        if (db.prepare("SELECT name FROM sqlite_master WHERE name=?").get(t))
-          db.exec("PRAGMA secure_delete=ON; DELETE FROM " + t);
-      db.close();
+      const vault = require("./vault");
+      if (fs.existsSync(vault.filename()))
+        vault.use(vault.filename(), true, (db) => {
+          for (const t of ["memory", "turns"])
+            if (
+              db.prepare("SELECT name FROM sqlite_master WHERE name=?").get(t)
+            )
+              db.exec("PRAGMA secure_delete=ON; DELETE FROM " + t);
+        });
       text("log", "Память очищена.");
       break;
     }
