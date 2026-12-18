@@ -56,7 +56,13 @@ async function speech(text) {
 }
 async function windowsSpeech(text) {
   const { stdout } = await exec(
-    "powershell.exe",
+    require("node:path").join(
+      process.env.SystemRoot,
+      "System32",
+      "WindowsPowerShell",
+      "v1.0",
+      "powershell.exe",
+    ),
     [
       "-NoProfile",
       "-ExecutionPolicy",

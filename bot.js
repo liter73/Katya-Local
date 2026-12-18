@@ -1,3 +1,5 @@
+const B = require("./boundary");
+const Facts = require("./facts");
 const D = require("discord.js"),
   E = require("./engine");
 const { speak } = require("./voice");
@@ -22,6 +24,7 @@ const client = new D.Client({
   allowedMentions: { parse: [], repliedUser: false },
 });
 const cmds = {
+  autofacts: "Включить, отключить или стереть мои автоматические факты",
   myid: "Показать мой Discord ID только мне",
   join: "Слушать мою речь локально и отвечать вслух. Текст сохраняется",
   leave: "Перестать слушать меня",
@@ -30,7 +33,7 @@ const cmds = {
   ask: "Спросить Катю",
   think: "Подумать над сложным вопросом",
   remember:
-    "Факт здесь. Начни с + для общего профиля сервера, один + удаляет профиль",
+    "Факт здесь. Начни с + для общего профиля сервера, один + удаляет ручную заметку",
   memory: "Показать мои заметки и размер истории",
   forget: "Удалить мою историю и заметки здесь",
   reset: "Очистить диалог, сохранив заметки",
@@ -72,6 +75,18 @@ const commands = Object.entries(cmds).map(([name, description]) => {
     c.addAttachmentOption((o) =>
       o.setName("file").setDescription("Изображение или текстовый файл"),
     );
+  if (name === "autofacts")
+    c.addStringOption((o) =>
+      o
+        .setName("mode")
+        .setDescription("Действие")
+        .setRequired(true)
+        .addChoices(
+          { name: "Отключить", value: "off" },
+          { name: "Включить", value: "on" },
+          { name: "Стереть автофакты и отключить", value: "erase" },
+        ),
+    );
   if (name === "leave")
     c.addBooleanOption((o) =>
       o
@@ -97,14 +112,17 @@ function queue(fn) {
   tail = task.catch(() => {});
   return task;
 }
+const permit = B.burstGuard();
 const scope = (x, u) => [x.guildId || "dm", x.channelId, u.id].join("/");
 async function attachment(a) {
-  if (!a) return [];
+  if (!a) return [null, ""];
   const url = new URL(a.url);
   const mime = a.contentType?.split(";")[0];
   const pic = ["image/png", "image/jpeg", "image/webp"].includes(mime);
   if (
-    url.hostname !== "cdn.discordapp.com" ||
+    url.host !== "cdn.discordapp.com" ||
+    url.username ||
+    url.password ||
     url.protocol !== "https:" ||
     a.size > (pic ? 5000000 : 100000) ||
     (!pic && !/\.(txt|md|json|csv|js|py|log)$/i.test(a.name))
@@ -115,9 +133,9 @@ async function attachment(a) {
     signal: AbortSignal.timeout(15000),
   });
   if (!r.ok) throw Error("Ошибка вложения");
-  const b = Buffer.from(await r.arrayBuffer());
+  const b = await B.bytes(r, pic ? 5000000 : 100000);
   return pic
-    ? ["data:" + mime + ";base64," + b.toString("base64")]
+    ? ["data:" + mime + ";base64," + b.toString("base64"), ""]
     : [null, b.toString("utf8").slice(0, 2400)];
 }
 async function chunks(answer, send) {
@@ -172,6 +190,7 @@ async function respond(m, q, side = "", active = () => true, direct = false) {
       "",
       active,
       side,
+      Facts.shared(m.channel),
     );
     if (!active()) return false;
     if (
@@ -209,10 +228,16 @@ client.on("messageCreate", async (m) => {
       replying = (await m.fetchReference().catch(() => null))?.author.id;
     direct = !m.guildId || mention || replying === client.user.id;
     if (!direct && !E.room(m.channelId)) return;
+    if (!permit(m.author.id)) return;
     const q = m.content
       .replaceAll(new RegExp("<@!?" + client.user.id + ">", "g"), "")
       .trim()
       .slice(0, 1800);
+    if (B.secret(q)) {
+      if (direct)
+        await m.reply("Проверь, нет ли в сообщении секретных данных.");
+      return;
+    }
     if (!q && !m.attachments.size && !mention) return;
     if (!direct && E.cfg.initiative !== "all") {
       participation.add(
@@ -254,7 +279,7 @@ async function action(i) {
     return queue(() => require("./search").search(t, s, i.user.displayName));
   if (n === "help")
     return (
-      "Пиши в личку или упомяни меня. Можно прикрепить картинку или текст. Помню последние реплики отдельно для каждого пользователя и канала.\n" +
+      "В общих каналах факты о тебе могут использоваться на этом сервере. Настройка — /autofacts. Пиши в личку или упомяни меня. Можно прикрепить картинку или текст. Помню последние реплики отдельно для каждого пользователя и канала.\n" +
       Object.entries(cmds)
         .map(([k, v]) => "/" + k + " — " + v)
         .join("\n")
@@ -309,37 +334,70 @@ async function action(i) {
   }
   const voice = ["say", "voice"].includes(n);
   const ch = voice && i.guild?.members.cache.get(i.user.id)?.voice.channel;
+  if (
+    voice &&
+    ch &&
+    (!ch.permissionsFor(i.user)?.has(["ViewChannel", "Connect", "Speak"]) ||
+      i.guild.members.cache.get(i.user.id)?.voice.serverMute)
+  )
+    return "В канале нет права говорить.";
   if (voice && ch?.type !== D.ChannelType.GuildVoice)
     return "Сначала зайди в обычный голосовой канал.";
   return queue(async () => {
+    if (
+      voice &&
+      (!ch.members.has(i.user.id) ||
+        !ch.permissionsFor(i.user)?.has(["Connect", "Speak"]) ||
+        ch.members.get(i.user.id)?.voice.serverMute)
+    )
+      return "Участник вышел или потерял право говорить.";
     if (voice && live.sessions.has(i.guildId))
       return "Сейчас идёт разговор. Используй /join.";
     const d = E.read(s);
-    if (n === "remember" && !require("./guard").safeNote(t))
+    if (n === "autofacts") {
+      const mode = i.options.getString("mode");
+      E.setAuto(s, mode);
+      return mode === "erase"
+        ? "Автофакты удалены, сбор отключён. История остаётся."
+        : mode === "on"
+          ? "Автофакты разрешены."
+          : "Автофакты отключены.";
+    }
+    if (n === "remember" && (B.secret(t) || !require("./guard").safeNote(t)))
       return "Записываю только факты. Роли и правила задаются в приложении.";
     if (n === "remember" && t.startsWith("+") && i.guildId) {
       E.save(E.profile(s), {
+        ...E.read(E.profile(s)),
         history: [],
         notes: t.slice(1).trim() ? [t.slice(1).trim()] : [],
       });
       return t.trim() === "+"
-        ? "Профиль удалён."
+        ? "Ручная заметка профиля удалена. Автофакты меняются через /autofacts."
         : "Профиль обновлён. Он доступен во всех каналах сервера.";
     }
     if (n === "forget") {
       participation.reset(i.channelId);
       E.forget(s);
-      return "История и заметки удалены из локальной памяти.";
+      return "История и заметки канала удалены. Для автофактов всего сервера используй /autofacts.";
     }
     if (n === "reset") {
       participation.reset(i.channelId);
       E.clear(s);
-      E.save(s, { notes: d.notes, history: [] });
+      E.save(s, {
+        notes: d.notes,
+        history: [],
+        ...(d.facts ? { facts: d.facts } : {}),
+      });
       return "Диалог очищен.";
     }
     if (n === "memory")
       return (
-        "Профиль сервера: " +
+        "Автофакты: " +
+        [...(E.read(E.profile(s)).facts || []), ...(d.facts || [])]
+          .map((f) => f.text)
+          .join("; ")
+          .slice(0, 1250) +
+        "\nПрофиль сервера: " +
         (E.read(E.profile(s)).notes[0] || "нет") +
         (d.givenName ? "\nИмя из диалога: " + d.givenName : "") +
         "\nПар реплик: " +
@@ -363,6 +421,10 @@ async function action(i) {
             t,
             n === "think",
             ...(await attachment(i.options.getAttachment("file"))),
+            voice ? "voice" : "",
+            () => true,
+            "",
+            Facts.shared(i.channel) && (!voice || Facts.shared(ch)),
           );
     if (voice) {
       if (live.sessions.has(i.guildId) || !ch.members.has(i.user.id))
@@ -375,8 +437,18 @@ async function action(i) {
   });
 }
 client.on("interactionCreate", async (i) => {
-  if (!i.isChatInputCommand() || !cmds[i.commandName]) return;
+  if (!i.isChatInputCommand() || !Object.hasOwn(cmds, i.commandName)) return;
   try {
+    if (
+      !["leave", "forget", "autofacts", "memory", "reset"].includes(
+        i.commandName,
+      ) &&
+      !permit(i.user.id)
+    )
+      return await i.reply({
+        content: "Слишком много запросов. Подожди немного.",
+        flags: D.MessageFlags.Ephemeral,
+      });
     const visible = ["ask", "think"].includes(i.commandName);
     await i.deferReply(visible ? {} : { flags: D.MessageFlags.Ephemeral });
     let first = true;

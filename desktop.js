@@ -1,3 +1,4 @@
+const B = require("./boundary");
 const fs = require("node:fs"),
   path = require("node:path"),
   cp = require("node:child_process"),
@@ -32,18 +33,11 @@ function config() {
       )
     : {};
 }
-const local = (c) => {
-  if (
-    !/^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}\/[a-zA-Z0-9/]+$/.test(
-      c.endpoint,
-    )
-  )
-    throw Error("Укажи локальный адрес с портом и /v1");
-  return c.endpoint.replace(/\/+$/, "");
-};
+const local = (c) => B.endpoint(c.endpoint);
 function save(c) {
   require("./guard").validate(c);
   c.endpoint = local(c);
+  if (c.model) B.modelId(c.model);
   const prompt = c.personality;
   delete c.personality;
   fs.writeFileSync("settings.tmp", JSON.stringify(c, null, 2));
@@ -58,7 +52,7 @@ async function scan(c) {
       signal: AbortSignal.timeout(6000),
     });
     if (!r.ok) throw Error("HTTP " + r.status);
-    return r.json();
+    return B.json(r);
   };
   let data;
   try {
@@ -110,7 +104,7 @@ function start(token) {
   child.stdin.on("error", () => {});
   child.stdin.end(token.trim());
   const line = (s) => {
-    if (s.includes(token.trim())) return;
+    if (s.includes(token.trim()) || B.secret(s)) return;
     const url = s.match(
       /https:\/\/discord\.com\/(?:api\/)?oauth2\/authorize\S+/,
     );
@@ -166,8 +160,13 @@ async function voices() {
           : "Загрузка голоса • 67 МБ",
       );
       await run(
-        "curl.exe",
+        path.join(process.env.SystemRoot, "System32", "curl.exe"),
         [
+          "-q",
+          "--proto",
+          "=https",
+          "--proto-redir",
+          "=https",
           "-fsSL",
           "--retry",
           "2",
@@ -189,7 +188,11 @@ async function voices() {
           .digest("hex") !== hash
       )
         throw Error("Ошибка проверки архива");
-      await run("tar.exe", ["-xf", archive], { windowsHide: true });
+      await run(
+        path.join(process.env.SystemRoot, "System32", "tar.exe"),
+        ["-xf", archive],
+        { windowsHide: true },
+      );
       fs.unlinkSync(archive);
     }
     text("voice", "Голос готов");
@@ -247,8 +250,8 @@ async function handle({ op, c, token, saved, id, enabled }) {
       await voices();
       break;
     case "archive": {
-      if (c.remove && bot) throw Error("Останови бота перед удалением записи.");
       try {
+        if (c.remove && bot) throw Error("Останови бота перед правкой.");
         send("archive", {
           request: c.request,
           ...require("./archive").archive(c, c.remove),
@@ -301,7 +304,7 @@ async function handle({ op, c, token, saved, id, enabled }) {
         signal: AbortSignal.timeout(120000),
       });
       if (!r.ok) throw Error("Модель не ответила. HTTP " + r.status);
-      const data = await r.json();
+      const data = await B.json(r);
       const a = c.native
         ? data.output.find((x) => x.type === "message")?.content
         : data.choices?.[0]?.message?.content;

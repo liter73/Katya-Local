@@ -116,6 +116,7 @@ function suspicious(x) {
   );
 }
 function safeNote(x) {
+  if (require("./boundary").secret(x)) return false;
   return (
     !suspicious(x) &&
     !draft(x) &&

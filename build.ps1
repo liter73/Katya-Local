@@ -3,26 +3,26 @@ $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $dist=New-Item -ItemType Directory -Force dist
 function Get-Package($url,$file,$hash){
- if(!(Test-Path $file)){curl.exe -fsSL --retry 2 $url -o $file}
+ if(!(Test-Path $file)){curl.exe -q --proto "=https" --proto-redir "=https" -fsSL --retry 2 $url -o $file}
  if((Get-FileHash $file).Hash -ne $hash){throw "Checksum mismatch $file"}
 }
 Get-Package 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3537.50/microsoft.web.webview2.1.0.3537.50.nupkg' dist/wv.zip '5EA526BBD728ADDA0DA4D31219267E96460494A427E4894C4E09D9F320F4B9AA'
-Get-Package 'https://nodejs.org/dist/v24.14.0/node-v24.14.0-win-x64.zip' dist/node.zip '313fa40c0d7b18575821de8cb17483031fe07d95de5994f6f435f3b345f85c66'
+Get-Package 'https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip' dist/node-24.24.zip '97CDE0E6F2BFC44422CDB37EA507CA06F257B8BD70852EE532D44684E46561FC'
 $stage=New-Item -ItemType Directory -Path (Join-Path $dist ([guid]::NewGuid().ToString()))
 tar -xf dist/wv.zip -C $stage lib/net462 runtimes/win-x64/native LICENSE.txt
-tar -xf dist/node.zip -C $stage node-v24.14.0-win-x64/node.exe node-v24.14.0-win-x64/LICENSE
-Copy-Item "$stage/node-v24.14.0-win-x64/node.exe","$stage/lib/net462/Microsoft.Web.WebView2.Core.dll","$stage/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$stage/runtimes/win-x64/native/WebView2Loader.dll" $stage
-Copy-Item "$stage/node-v24.14.0-win-x64/LICENSE" "$stage/NODE-LICENSE.txt"
-Copy-Item archive.js,people.js,tuning.js,guard.js,conversation.js,participation.js,admin.js,asr.js,bot.js,engine.js,live.js,search.js,voice.js,desktop.js,ui.html,personality.txt,speech.ps1,package*.json $stage
-$hash=(Get-FileHash package-lock.json).Hash
-if(!(Test-Path dist/runtime.zip) -or !(Test-Path dist/runtime.hash) -or (Get-Content dist/runtime.hash) -ne $hash){
+tar -xf dist/node-24.24.zip -C $stage node-v24.24.0-win-x64/node.exe node-v24.24.0-win-x64/LICENSE
+Copy-Item "$stage/node-v24.24.0-win-x64/node.exe","$stage/lib/net462/Microsoft.Web.WebView2.Core.dll","$stage/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$stage/runtimes/win-x64/native/WebView2Loader.dll" $stage
+Copy-Item "$stage/node-v24.24.0-win-x64/LICENSE" "$stage/NODE-LICENSE.txt"
+Copy-Item boundary.js,facts.js,archive.js,people.js,tuning.js,guard.js,conversation.js,participation.js,admin.js,asr.js,bot.js,engine.js,live.js,search.js,voice.js,desktop.js,ui.html,personality.txt,speech.ps1,package*.json $stage
+$hash=(Get-FileHash package-lock.json).Hash+(Get-FileHash dist/node-24.24.zip).Hash+(Get-FileHash dist/wv.zip).Hash
+if(!(Test-Path dist/runtime.zip) -or !(Test-Path dist/runtime.hash) -or (Get-Content dist/runtime.hash) -ne ($hash+(Get-FileHash dist/runtime.zip).Hash)){
  Push-Location $stage
  try{
  npm.cmd ci --omit=dev --ignore-scripts --no-audit --no-fund
  if($LASTEXITCODE){throw 'npm failed'}
  tar.exe -a -cf ../runtime.zip node_modules node.exe *dll *LICENSE.txt
  if($LASTEXITCODE){throw 'Archive failed'}
- $hash|Set-Content ../runtime.hash
+ ($hash+(Get-FileHash ../runtime.zip).Hash)|Set-Content ../runtime.hash
  }finally{Pop-Location}
 }
 Push-Location $stage

@@ -1,3 +1,5 @@
+const B = require("./boundary");
+const Facts = require("./facts");
 const People = require("./people");
 const T = require("./tuning");
 const G = require("./guard");
@@ -9,9 +11,7 @@ const cfg = fs.existsSync("settings.json")
   ? JSON.parse(fs.readFileSync("settings.json", "utf8").replace(/^\uFEFF/, ""))
   : { native: true };
 let key = cfg.model;
-const base = (cfg.endpoint || "http://127.0.0.1:1234/api/v1") + "/";
-if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(base))
-  throw Error("Только локальные модели");
+const base = B.endpoint(cfg.endpoint || "http://127.0.0.1:1234/api/v1") + "/";
 let reasoning = false,
   canThink = false,
   info,
@@ -55,6 +55,30 @@ function profile(s) {
   const [guild, , id] = s.split("/");
   return guild + "/profile/" + id;
 }
+function setAuto(s, mode) {
+  const [guild, , uid] = s.split("/");
+  const key = profile(s);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    if (mode === "erase") {
+      for (const row of db
+        .prepare("SELECT scope FROM memory WHERE scope LIKE ?")
+        .all(guild + "/%/" + uid)) {
+        const d = read(row.scope);
+        delete d.facts;
+        d.hideOldName = true;
+        save(row.scope, d);
+      }
+    }
+    const p = read(key);
+    p.optOut = mode !== "on";
+    save(key, p);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
 function clear(s) {
   db.prepare("DELETE FROM turns WHERE scope=?").run(s);
 }
@@ -85,19 +109,25 @@ function record(s, name, q, a, flags = {}) {
   ).run(room, room, cfg.history ?? 8);
 }
 async function ready() {
-  if (!cfg.native) return key;
+  if (!cfg.native) return B.modelId(key);
   const run = (...args) =>
-    execFileSync("lms", args, { stdio: "inherit", windowsHide: true });
+    execFileSync("lms", args, {
+      stdio: "ignore",
+      windowsHide: true,
+      timeout: 180000,
+    });
   const list = async () => {
     const r = await fetch(base + "models", {
+      redirect: "error",
       signal: AbortSignal.timeout(5000),
     });
     if (!r.ok) throw Error("LM Studio HTTP " + r.status);
-    const available = (await r.json()).models.filter((x) => x.type === "llm");
+    const available = (await B.json(r)).models.filter((x) => x.type === "llm");
     key ||= (available.find((x) => x.loaded_instances?.length) || available[0])
       ?.key;
     const m = available.find((x) => x.key === key);
     if (m) {
+      B.modelId(m.key);
       info = T.describe(m);
       reasoning = info.off;
       canThink = info.on;
@@ -133,7 +163,7 @@ async function ready() {
   if (!models.length) throw Error("Не удалось загрузить модель");
   windowSize = info.active || Number(cfg.context) || info.target;
   if (cfg.autoTune) Object.assign(cfg, info.settings);
-  return models[0].id;
+  return B.modelId(models[0].id);
 }
 async function ask(
   scope,
@@ -145,8 +175,11 @@ async function ask(
   mode = "",
   active = () => true,
   side = "",
+  shareFacts = false,
 ) {
   const uid = scope.split("/").at(-1);
+  if (B.secret(question) || B.secret(extra))
+    return "Похоже, тут есть секретные данные. Убери их и пришли вопрос заново.";
   if (G.suspicious(question)) return G.reject(question);
   if (extra && G.control(extra))
     return "В тексте есть посторонние команды. Пришли нужный отрывок отдельно.";
@@ -166,9 +199,40 @@ async function ask(
   if (fixed) return fixed;
   const memory = cfg.memory !== false;
   const d = memory ? read(scope) : { notes: [], history: [] };
-  const notes = memory
-    ? [...d.notes, ...read(profile(scope)).notes].filter(G.safeNote)
+  const serverProfile = memory ? read(profile(scope)) : { notes: [] };
+  const auto = memory && cfg.autoFacts !== false && !serverProfile.optOut;
+  const destination =
+    shareFacts && !scope.startsWith("dm/") ? serverProfile : d;
+  const eligible =
+    auto && !isolated && !image && !extra && !mode.startsWith("private");
+  const incoming = eligible ? Facts.extract(question) : [];
+  const facts = auto
+    ? [...(serverProfile.facts || []), ...(d.facts || [])].filter((f) =>
+        Facts.valid(f.text),
+      )
     : [];
+  const autoName = People.introduced(
+    facts.findLast((f) => f.key === "name")?.text || "",
+  );
+  const personal = facts.filter((f) => f.key !== "name").map((f) => f.text);
+  const notes = [...d.notes, ...serverProfile.notes, ...personal].filter(
+    G.safeNote,
+  );
+  if (
+    eligible &&
+    facts.length &&
+    /^(?:(?:катя|катюша|катенька)[, ]+)?что (?:ты )?(?:знаешь|помнишь) (?:обо мне|про меня)[?!. ]*$/i.test(
+      question,
+    )
+  )
+    return (
+      "Из твоих слов помню — " +
+      facts
+        .slice(-5)
+        .map((f) => "«" + f.text + "»")
+        .join(", ") +
+      ". Всё верно?"
+    );
   const turns = memory
     ? recent(scope).filter((t) => G.safeNote(t.said) && G.safeNote(t.reply))
     : [];
@@ -178,8 +242,8 @@ async function ask(
     turns,
     uid,
     partner: G.partner(cfg, uid),
-    stored: d.givenName,
-    hideOldName: d.hideOldName,
+    stored: autoName || d.givenName,
+    hideOldName: d.hideOldName || auto,
     memory,
   });
   if (!isolated && !image && !extra && person.answer) return person.answer;
@@ -279,6 +343,8 @@ async function ask(
       throw e;
     }));
   if (!answer) throw Error("Пустой ответ модели");
+  if (B.secret(answer))
+    return "Ответ содержит похожую на секрет строку. Не буду её пересылать.";
   if (G.control(answer)) return G.reject(answer);
   if (json) {
     const result = answer
@@ -304,6 +370,8 @@ async function ask(
   }
   if (short) answer = C.plain(answer) || answer;
   if (!answer) throw Error("Пустой ответ модели");
+  if (B.secret(answer))
+    return "Ответ содержит похожую на секрет строку. Не буду её пересылать.";
   if (G.control(answer)) return G.reject(answer);
   if (!person.known && short && !tech && People.fabricated(answer))
     return "Давай познакомимся. Как к тебе обращаться?";
@@ -317,7 +385,20 @@ async function ask(
     G.safeNote(answer)
   ) {
     const given = People.introduced(question);
-    if (given) {
+    if (incoming.some((f) => f.key === "name")) {
+      delete d.givenName;
+      d.hideOldName = true;
+    }
+    if (incoming.length) {
+      Facts.merge(destination, incoming, mode === "voice");
+      if (destination === serverProfile) save(profile(scope), serverProfile);
+    }
+    if (
+      auto &&
+      given &&
+      !incoming.some((f) => f.key === "name") &&
+      Facts.valid(question)
+    ) {
       d.givenName = given;
       delete d.hideOldName;
     }
@@ -382,7 +463,7 @@ async function generate(payload, image, timeout = 300000) {
     signal: AbortSignal.timeout(timeout),
     body: JSON.stringify(body),
   });
-  const result = await r.json();
+  const result = await B.json(r);
   if (!r.ok) {
     const err = Error("Сервер модели: " + r.status);
     if (
@@ -406,7 +487,9 @@ async function generate(payload, image, timeout = 300000) {
   return answer;
 }
 module.exports = {
+  closeDatabase: () => db.close(),
   cfg,
+  setAuto,
   decide,
   addressed: C.addressed,
   profile,

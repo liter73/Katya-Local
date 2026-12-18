@@ -53,13 +53,17 @@ async function capture(s, id) {
   u.stream = stream;
   const decoder = new Opus(48000, 2, Opus.Application.VOIP);
   const buffers = [];
+  let total = 0;
   const timeout = setTimeout(
     () => stream.push(null),
     ((E.cfg.seconds ?? 20) + 2) * 1000,
   );
   try {
     for await (const packet of stream) {
-      buffers.push(Buffer.from(decoder.decode(packet)));
+      const data = Buffer.from(decoder.decode(packet));
+      total += data.length;
+      if (total > 192000 * Math.min(45, E.cfg.seconds ?? 20)) break;
+      buffers.push(data);
       if (buffers.length >= (E.cfg.seconds ?? 20) * 50) break;
     }
   } finally {
@@ -77,7 +81,7 @@ async function capture(s, id) {
   await s.queue(async () => {
     if (!active()) return;
     let q = await asr.transcribe(Buffer.concat(buffers));
-    if (!q || !active()) return;
+    if (!q || !active() || require("./boundary").secret(q)) return;
     const web =
       E.cfg.search !== false &&
       /^(?:катя )?найди (новости |в интернете )?(.+)$/i.exec(
@@ -115,6 +119,8 @@ async function capture(s, id) {
       extra,
       "voice",
       active,
+      "",
+      require("./facts").shared(s.ch),
     );
     await play(answer);
     async function play(text) {
@@ -144,7 +150,7 @@ async function command(i, queue) {
     if (!s) return "Я уже вышла.";
     if (
       i.options.getBoolean("all") &&
-      g.members.cache.get(id)?.permissions.has("MoveMembers")
+      s.ch.permissionsFor(i.user)?.has(["ViewChannel", "MoveMembers"])
     )
       close(s);
     else remove(s, id);
@@ -173,6 +179,8 @@ async function command(i, queue) {
     conn.subscribe(s.player);
     conn.receiver.speaking.on("start", (uid) => capture(s, uid).catch(report));
   }
+  if (!s.users.has(id) && s.users.size >= 12)
+    return "В голосовой сессии уже 12 участников.";
   resetTimer(s);
   const u = { scope: [g.id, ch.id, id].join("/"), name: i.user.displayName };
   s.users.get(id)?.stream?.destroy();
@@ -187,7 +195,7 @@ async function command(i, queue) {
       if (s.users.get(id) === u) remove(s, id);
       return "Подключение отменено.";
     }
-    return `Слушаю до /leave или выхода. До ${E.cfg.seconds ?? 20} секунд на фразу. Ответ слышат все. ${E.cfg.memory === false ? "" : "Текст хранится в памяти канала."} ${E.cfg.search === false ? "" : "«Найди …» отправляет запрос в поисковик."}`;
+    return `Слушаю до /leave или выхода. До ${E.cfg.seconds ?? 20} секунд на фразу. Ответ слышат все. ${E.cfg.memory === false ? "" : "Текст хранится в памяти канала. В общедоступном канале факты могут использоваться на сервере. Управление — /autofacts."} ${E.cfg.search === false ? "" : "«Найди …» отправляет запрос в поисковик."}`;
   } catch (e) {
     if (s.users.get(id) === u) remove(s, id);
     throw e;

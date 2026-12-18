@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const E = require("./engine");
 const { commands, scope, queue, chunks, action } = require("./bot");
 async function test() {
-  assert.equal(new Set(commands.map((c) => c.name)).size, 18);
+  assert.equal(new Set(commands.map((c) => c.name)).size, 19);
   const { admin, above, specs } = require("./admin");
   assert.equal(Object.keys(specs).length, 22);
   const actor = {

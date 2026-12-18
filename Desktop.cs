@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
-[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
 [assembly: AssemblyProduct("Katya Local")]
 static class Program {
  internal static string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KatyaLocal");
@@ -37,9 +37,10 @@ static class Program {
      string tmp=bin+"-"+Guid.NewGuid();
      Directory.CreateDirectory(tmp);
      foreach(var n in new[]{"runtime","app"})using(var z=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream(n)))z.ExtractToDirectory(tmp);
-     File.WriteAllText(Path.Combine(tmp,"ok"),"2.2.0");
+     File.WriteAllText(Path.Combine(tmp,"ok"),"2.3.0");
      Directory.Move(tmp,bin);splash.Dispose();
     }
+    VerifyApp();
     AppDomain.CurrentDomain.AssemblyResolve+=(sender,e)=>{
      var n=new AssemblyName(e.Name).Name;
      return n=="Microsoft.Web.WebView2.Core"||n=="Microsoft.Web.WebView2.WinForms"?Assembly.LoadFrom(Path.Combine(bin,n+".dll")):null;
@@ -51,6 +52,13 @@ static class Program {
  }
  [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
  static void Run(){Application.Run(new Window());}
+ static void VerifyApp(){
+ using(var archive=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream("app")))
+ using(var sha=SHA256.Create())foreach(var entry in archive.Entries){
+ using(var packed=entry.Open())using(var installed=File.OpenRead(Path.Combine(bin,entry.FullName)))
+ if(!String.Equals(Convert.ToBase64String(sha.ComputeHash(packed)),Convert.ToBase64String(sha.ComputeHash(installed))))throw new InvalidDataException("Проверка файлов приложения не пройдена.");
+ }
+ }
  internal static void Fail(Exception e){
  if(check)File.WriteAllText(Path.Combine(root,"error.txt"),e.ToString());
  else MessageBox.Show("Не удалось открыть приложение. Проверь установку Microsoft Edge WebView2 Runtime.\n"+e.Message,"Катя");
@@ -60,11 +68,12 @@ static class Program {
 class Window:Form{
  WebView2 view=new WebView2{Dock=DockStyle.Fill};
  Process worker;
+ string initialSource;
  JavaScriptSerializer json=new JavaScriptSerializer();
  string secret=Path.Combine(Program.root,"token.bin");
  static UTF8Encoding utf=new UTF8Encoding(false);
  public Window(){
- Text="КАТЯ   /   Пульт связи   •   2.2.0";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+ Text="КАТЯ   /   Пульт связи   •   2.3.0";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
  StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(820,600);Size=new Size(1090,780);
  BackColor=Color.FromArgb(33,34,32); Controls.Add(view);Shown+=Open;
  FormClosed+=(s,e)=>{if(worker!=null&&!worker.HasExited)worker.StandardInput.Close();};
@@ -76,18 +85,22 @@ class Window:Form{
  await view.EnsureCoreWebView2Async(env);
  var w=view.CoreWebView2;
  w.Settings.AreDevToolsEnabled=false;w.Settings.AreDefaultContextMenusEnabled=false;w.Settings.IsPasswordAutosaveEnabled=false;
+ w.Settings.AreHostObjectsAllowed=false;w.Settings.IsGeneralAutofillEnabled=false;
+ w.DownloadStarting+=(s,e)=>e.Cancel=true;
+ w.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
  w.NewWindowRequested+=(s,e)=>e.Handled=true;
- w.NavigationStarting+=(s,e)=>{if(e.Uri!="about:blank"&&!e.Uri.StartsWith("data:text/html"))e.Cancel=true;};
+ w.NavigationStarting+=(s,e)=>{if(initialSource==null && (e.Uri=="about:blank"||e.Uri.StartsWith("data:text/html",StringComparison.OrdinalIgnoreCase))) initialSource=e.Uri;else e.Cancel=true;};
  w.WebMessageReceived+=Receive;
  var p=new ProcessStartInfo(Path.Combine(Program.bin,"node.exe"),"desktop.js"){
    WorkingDirectory=Program.bin,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=utf,StandardErrorEncoding=utf};
  p.EnvironmentVariables["KATYA_HOME"]=Program.root;
  p.EnvironmentVariables["PATH"]=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".lmstudio","bin")+";"+Environment.GetEnvironmentVariable("PATH");
- p.EnvironmentVariables.Remove("NODE_OPTIONS");if(Program.check)p.EnvironmentVariables["KATYA_CHECK"]="1";
+ p.EnvironmentVariables.Remove("DISCORD_TOKEN");p.EnvironmentVariables.Remove("NODE_PATH");p.EnvironmentVariables.Remove("KATYA_DB");p.EnvironmentVariables.Remove("ISKRA_DB");p.EnvironmentVariables.Remove("KATYA_CHECK");p.EnvironmentVariables.Remove("NODE_OPTIONS");if(Program.check)p.EnvironmentVariables["KATYA_CHECK"]="1";
  worker=new Process{StartInfo=p};
  worker.OutputDataReceived+=(s,e)=>{if(e.Data!=null&&e.Data.StartsWith("{")&&!IsDisposed)BeginInvoke((Action)(()=>w.PostWebMessageAsJson(e.Data)));};
  worker.Start();worker.BeginOutputReadLine();worker.BeginErrorReadLine();
- w.NavigateToString(File.ReadAllText(Path.Combine(Program.bin,"ui.html")));
+ var nonce=new byte[24];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(nonce);
+ w.NavigateToString(File.ReadAllText(Path.Combine(Program.bin,"ui.html")).Replace("__KATYA_NONCE__",Convert.ToBase64String(nonce)));
  if(Program.check){
  await Task.Delay(4000);
  await w.ExecuteScriptAsync("document.getElementById('save').click()");
@@ -112,19 +125,30 @@ class Window:Form{
  await w.ExecuteScriptAsync("go(2)");await Task.Delay(350);
  using(var f=File.Create(Path.Combine(Program.root,"profile.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
  await w.ExecuteScriptAsync("go(5)");await Task.Delay(750);
+ await w.ExecuteScriptAsync(@"(()=>{
+ const test=document.querySelector('#itemsMem details');
+ if(!test||!test.textContent.includes('katya-smoke-23'))return;
+ test.open=true;
+ const edit=test.querySelector('button.link:not(.danger)');
+ if(edit){edit.click();test.querySelector('textarea').value='Увлекаюсь шахматами';test.querySelector('button.primary').click()}
+ })()");
+ await Task.Delay(500);
+ await w.ExecuteScriptAsync("const card=document.querySelector('#itemsMem details');if(card)card.open=true");
  File.WriteAllText(Path.Combine(Program.root,"archive.json"),await w.ExecuteScriptAsync("JSON.stringify([$('heading').textContent,$('countMem').textContent])"));
  using(var f=File.Create(Path.Combine(Program.root,"archive.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
+ if(await w.ExecuteScriptAsync("Boolean(document.getElementById(\u0027countMem\u0027)?.textContent && document.getElementById(\u0027model\u0027)?.options.length)")!="true")throw new InvalidDataException("Проверка окна не пройдена.");
  Close();
  }
  }catch(Exception e){Program.Fail(e);Close();}
  }
  void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs e){
  try{
+ if(initialSource==null||(e.Source!="about:blank"&&e.Source!=initialSource)||e.WebMessageAsJson.Length>524288)return;
  var d=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(e.WebMessageAsJson);
  string op=(string)d["op"];
  if(op=="link"){
  var u=new Uri((string)d["url"]);
- if(u.Scheme=="https"&&(u.Host=="discord.com"||u.Host=="lmstudio.ai"||u.Host=="ollama.com"||u.Host=="github.com"))Process.Start(new ProcessStartInfo(u.AbsoluteUri){UseShellExecute=true});
+ if(u.Scheme=="https"&&u.IsDefaultPort&&u.UserInfo.Length==0&&((u.Host=="discord.com"&&(u.AbsolutePath=="/developers/applications"||u.AbsolutePath=="/oauth2/authorize"||u.AbsolutePath=="/api/oauth2/authorize"))||((u.Host=="lmstudio.ai"||u.Host=="ollama.com")&&u.AbsolutePath=="/")||(u.Host=="github.com"&&u.AbsolutePath=="/liter73/Katya-Local")))Process.Start(new ProcessStartInfo(u.AbsoluteUri){UseShellExecute=true});
  return;
  }
  if(op=="eraseToken"){File.Delete(secret);return;}

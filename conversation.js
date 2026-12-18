@@ -356,7 +356,7 @@ function prompt({
     rules.push("Постоянные факты: " + G.clean(config.pinned).slice(0, 240));
   const blocks = [];
   if (notes.length && !selfTech)
-    blocks.push(["Заметки: ", G.ranked(notes, q).join("; ")]);
+    blocks.push(["Факты от собеседника о себе: ", G.ranked(notes, q).join("; ")]);
   if (extra) blocks.push([web ? "Источники: " : "Вложение: ", extra]);
   if (history && !selfTech)
     blocks.push([

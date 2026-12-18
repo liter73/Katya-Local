@@ -1,3 +1,4 @@
+const Facts = require("./facts");
 // Read the bot's SQLite file only on demand. Never send full database dumps to WebView.
 const fs = require("node:fs");
 const { DatabaseSync } = require("node:sqlite");
@@ -30,7 +31,20 @@ function archive(
       if (!raw || version(raw) !== rev)
         throw Error("Запись изменилась. Обнови список.");
       const d = JSON.parse(raw);
-      if (field === "name") {
+      if (field === "fact" && Number.isInteger(index) && d.facts?.[index]) {
+        if (remove.value !== undefined)
+          d.facts[index] = Facts.edit(d.facts[index], remove.value);
+        else d.facts.splice(index, 1);
+      } else if (
+        field === "note" &&
+        remove.value !== undefined &&
+        Number.isInteger(index) &&
+        d.notes[index] != null
+      ) {
+        if (!Facts.valid(remove.value))
+          throw Error("Проверь текст заметки (до 100 знаков).");
+        d.notes[index] = G.clean(remove.value);
+      } else if (field === "name") {
         delete d.givenName;
         d.hideOldName = true;
       } else if (
@@ -44,7 +58,13 @@ function archive(
         d.history = [];
         if (hasTurns) db.prepare("DELETE FROM turns WHERE scope=?").run(scope);
       } else throw Error("Выбери запись ещё раз.");
-      if (!d.history.length && !d.notes.length && !d.givenName)
+      if (
+        !d.history.length &&
+        !d.notes.length &&
+        !d.givenName &&
+        !d.facts?.length &&
+        !d.optOut
+      )
         db.prepare("DELETE FROM memory WHERE scope=?").run(scope);
       else
         db.prepare("UPDATE memory SET data=? WHERE scope=?").run(
@@ -70,8 +90,15 @@ function archive(
       const profile = channel === "profile";
       const d = JSON.parse(row.data),
         last = JSON.parse(row.last || "{}");
-      if (!d.history.length && !d.notes.length && !d.givenName) continue;
       if (
+        !d.history.length &&
+        !d.notes.length &&
+        !d.givenName &&
+        !d.facts?.length
+      )
+        continue;
+      if (
+        (type === "facts" && !d.facts?.length) ||
         (type === "dm" && server !== "dm") ||
         (type === "profile" && !profile) ||
         (type === "notes" && !d.notes.length) ||
@@ -85,6 +112,7 @@ function archive(
           row.scope,
           last.name,
           d.givenName,
+          ...(d.facts || []).map((f) => f.text),
           ...d.notes,
           ...d.history.flat(),
         ].some((v) =>
@@ -106,6 +134,7 @@ function archive(
         nick: last.name || "",
         at: last.at || 0,
         name: d.givenName || "",
+        facts: d.facts || [],
         notes: d.notes.map((text) => ({ text, excluded: !G.safeNote(text) })),
         history: d.history
           .map(([q, a]) => ({

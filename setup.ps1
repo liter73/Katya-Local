@@ -10,7 +10,7 @@ if($native){
 }elseif($choice -eq '2'){$endpoint='http://127.0.0.1:11434/v1'}
 else{$endpoint=(Read-Host 'Адрес с /v1, например http://127.0.0.1:8080/v1').TrimEnd('/')}
 if($endpoint -notmatch '^http://(localhost|127\.0\.0\.1):\d+/[a-zA-Z0-9/]+$'){throw 'Нужен локальный адрес'}
-try{$list=Invoke-RestMethod "$endpoint/models" -TimeoutSec 10}catch{throw 'Запусти локальный сервер модели и повтори настройку.'}
+try{$list=Invoke-RestMethod "$endpoint/models" -MaximumRedirection 0 -TimeoutSec 10}catch{throw 'Запусти локальный сервер модели и повтори настройку.'}
 if($native){$ids=@($list.models | Where-Object type -eq llm | ForEach-Object {$_.key})}
 else{$ids=@($list.data | ForEach-Object {$_.id})}
 if(!$ids.Count){throw 'Сначала скачай чат-модель в выбранном приложении.'}

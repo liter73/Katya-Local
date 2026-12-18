@@ -101,8 +101,16 @@ async function admin(i) {
       P[perm],
     );
   const local = channelOps.includes(k);
+  if (!me || !actor) return denied;
   if (local && (!ch || ch.isThread())) return "Используй основной канал.";
-  if (![actor, me].every((m) => allowed(m, local ? ch : null))) return denied;
+  if (
+    ![actor, me].every(
+      (m) =>
+        allowed(m, local ? ch : null) &&
+        (!local || allowed(m, ch, "ViewChannel")),
+    )
+  )
+    return denied;
   const reason = actor.id + " / " + (o.getString("reason") || k),
     name = o.getString("name"),
     id = o.getString("id");
@@ -227,7 +235,8 @@ async function admin(i) {
       break;
     case "pin":
     case "unpin":
-      if (!allowed(actor, ch, "ReadMessageHistory")) return denied;
+      if (![actor, me].every((m) => allowed(m, ch, "ReadMessageHistory")))
+        return denied;
       await (await ch.messages.fetch(id))[k](reason);
       break;
   }

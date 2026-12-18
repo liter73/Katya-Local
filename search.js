@@ -1,9 +1,11 @@
+const B = require("./boundary");
 const { XMLParser } = require("fast-xml-parser");
 const clean = (s) =>
   String(s || "")
     .replace(/<[^>]*>/g, "")
     .trim();
 async function find(q, news) {
+  if (B.secret(q)) throw Error("Закрытые данные");
   const options = { signal: AbortSignal.timeout(10000), redirect: "error" };
   let items;
   if (
@@ -19,9 +21,9 @@ async function find(q, news) {
       options,
     );
     if (!r.ok) throw Error("RSS " + r.status);
-    const data = new XMLParser({ processEntities: false }).parse(
-      await r.text(),
-    );
+    const xml = (await B.bytes(r, 1024 * 1024)).toString("utf8");
+    if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw Error("Недопустимый RSS");
+    const data = new XMLParser({ processEntities: false }).parse(xml);
     items = [data.rss?.channel?.item || []].flat().map((x) => ({
       title: clean(x.title),
       url: String(x.link).replaceAll("&amp;", "&"),
@@ -43,14 +45,17 @@ async function find(q, news) {
     );
     if (!r.ok) throw Error("Brave " + r.status);
     items =
-      (await r.json()).web?.results?.map((x) => ({
+      (await B.json(r)).web?.results?.map((x) => ({
         title: clean(x.title),
         url: x.url,
         description: clean(x.description).slice(0, 360),
       })) || [];
   }
   return items
-    .filter((x) => x.title && /^https:\/\/[^\s<>]+$/.test(x.url))
+    .filter(
+      (x) =>
+        x.title && x.url.length <= 1000 && /^https:\/\/[^\s<>]+$/.test(x.url),
+    )
     .slice(0, require("./engine").cfg.results ?? 4);
 }
 async function search(q, scope, name) {
