@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
-[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
 [assembly: AssemblyProduct("Katya Local")]
 static class Program {
  internal static string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KatyaLocal");
@@ -37,7 +37,7 @@ static class Program {
      string tmp=bin+"-"+Guid.NewGuid();
      Directory.CreateDirectory(tmp);
      foreach(var n in new[]{"runtime","app"})using(var z=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream(n)))z.ExtractToDirectory(tmp);
-     File.WriteAllText(Path.Combine(tmp,"ok"),"2.1");
+     File.WriteAllText(Path.Combine(tmp,"ok"),"2.2.0");
      Directory.Move(tmp,bin);splash.Dispose();
     }
     AppDomain.CurrentDomain.AssemblyResolve+=(sender,e)=>{
@@ -64,7 +64,7 @@ class Window:Form{
  string secret=Path.Combine(Program.root,"token.bin");
  static UTF8Encoding utf=new UTF8Encoding(false);
  public Window(){
- Text="КАТЯ   /   Пульт связи   •   2.1";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+ Text="КАТЯ   /   Пульт связи   •   2.2.0";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
  StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(820,600);Size=new Size(1090,780);
  BackColor=Color.FromArgb(33,34,32); Controls.Add(view);Shown+=Open;
  FormClosed+=(s,e)=>{if(worker!=null&&!worker.HasExited)worker.StandardInput.Close();};
@@ -94,8 +94,26 @@ class Window:Form{
  await Task.Delay(3100);
  using(var f=File.Create(Path.Combine(Program.root,"screen.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
  File.WriteAllText(Path.Combine(Program.root,"test.json"),await w.ExecuteScriptAsync("document.body.innerText"));
+ File.WriteAllText(Path.Combine(Program.root,"switch.json"),await w.ExecuteScriptAsync(@"(()=>{
+ const model=$('model'), start=model.selectedIndex;
+ if(model.options.length<2)return 'single';
+ const pick=i=>{model.selectedIndex=i;model.onchange()};
+ const temp=$('temp');
+ temp.value='0.31';temp.oninput();
+ pick((start+1)%model.options.length);
+ const different=$('autoTune').checked && Number(temp.value)!==0.31;
+ pick(start);
+ const restored=!$('autoTune').checked && Number(temp.value)===0.31;
+ $('autoTune').checked=true;$('autoTune').onchange();go(1);
+ return {different,restored,summary:$('tuneInfo').textContent};
+ })()"));
+ await Task.Delay(350);
+ using(var f=File.Create(Path.Combine(Program.root,"tuning.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
  await w.ExecuteScriptAsync("go(2)");await Task.Delay(350);
  using(var f=File.Create(Path.Combine(Program.root,"profile.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
+ await w.ExecuteScriptAsync("go(5)");await Task.Delay(750);
+ File.WriteAllText(Path.Combine(Program.root,"archive.json"),await w.ExecuteScriptAsync("JSON.stringify([$('heading').textContent,$('countMem').textContent])"));
+ using(var f=File.Create(Path.Combine(Program.root,"archive.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
  Close();
  }
  }catch(Exception e){Program.Fail(e);Close();}

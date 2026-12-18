@@ -2,6 +2,7 @@ const fs = require("node:fs"),
   path = require("node:path"),
   cp = require("node:child_process"),
   crypto = require("node:crypto");
+const T = require("./tuning");
 const run = require("node:util").promisify(cp.execFile);
 process.chdir(process.env.KATYA_HOME);
 delete process.env.DISCORD_TOKEN;
@@ -84,19 +85,13 @@ async function scan(c) {
     data = await read();
   }
   const models = c.native
-    ? data.models
-        .filter((m) => m.type === "llm")
-        .map((m) => ({
-          id: m.key,
-          name: m.display_name,
-          loaded: !!m.loaded_instances?.length,
-        }))
-    : data.data.map((m) => ({ id: m.id, name: m.id }));
+    ? data.models.filter((m) => m.type === "llm").map((m) => T.describe(m))
+    : data.data.map((m) => T.describe(m, false));
   if (!models.length)
     throw Error(
       "Моделей пока нет. Скачай чат-модель в выбранной программе и нажми «Обновить».",
     );
-  send("models", { models });
+  send("models", { models, scanId: c.scanId });
 }
 let bot,
   loading = false;
@@ -251,6 +246,18 @@ async function handle({ op, c, token, saved, id, enabled }) {
     case "voice":
       await voices();
       break;
+    case "archive": {
+      if (c.remove && bot) throw Error("Останови бота перед удалением записи.");
+      try {
+        send("archive", {
+          request: c.request,
+          ...require("./archive").archive(c, c.remove),
+        });
+      } catch (e) {
+        send("archive", { request: c.request, error: e.message });
+      }
+      break;
+    }
     case "clear": {
       if (bot) throw Error("Останови бота перед очисткой.");
       const db = new (require("node:sqlite").DatabaseSync)(
@@ -268,11 +275,23 @@ async function handle({ op, c, token, saved, id, enabled }) {
       const url = local(c) + (c.native ? "/chat" : "/chat/completions");
       const q = "Скажи привет по-русски одним словом";
       const body = c.native
-        ? { model: c.model, input: q, store: false, max_output_tokens: 160 }
+        ? {
+            model: c.model,
+            input: q,
+            store: false,
+            max_output_tokens: c.brief,
+            reasoning: c.off ? "off" : undefined,
+            temperature: c.temp,
+            top_p: c.topP,
+            top_k: c.topK,
+            repeat_penalty: c.penalty,
+          }
         : {
             model: c.model,
             messages: [{ role: "user", content: q }],
-            max_tokens: 160,
+            max_tokens: c.brief,
+            temperature: c.temp,
+            top_p: c.topP,
           };
       const r = await fetch(url, {
         method: "POST",

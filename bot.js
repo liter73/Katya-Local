@@ -334,13 +334,14 @@ async function action(i) {
     if (n === "reset") {
       participation.reset(i.channelId);
       E.clear(s);
-      E.save(s, { ...d, history: [] });
+      E.save(s, { notes: d.notes, history: [] });
       return "Диалог очищен.";
     }
     if (n === "memory")
       return (
         "Профиль сервера: " +
         (E.read(E.profile(s)).notes[0] || "нет") +
+        (d.givenName ? "\nИмя из диалога: " + d.givenName : "") +
         "\nПар реплик: " +
         d.history.length +
         "\n" +

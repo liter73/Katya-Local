@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference='Stop'
+﻿param([ValidatePattern('^[a-zA-Z0-9._-]+\.exe$')][string]$OutputName='Katya.exe')
+$ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $dist=New-Item -ItemType Directory -Force dist
 function Get-Package($url,$file,$hash){
@@ -12,7 +13,7 @@ tar -xf dist/wv.zip -C $stage lib/net462 runtimes/win-x64/native LICENSE.txt
 tar -xf dist/node.zip -C $stage node-v24.14.0-win-x64/node.exe node-v24.14.0-win-x64/LICENSE
 Copy-Item "$stage/node-v24.14.0-win-x64/node.exe","$stage/lib/net462/Microsoft.Web.WebView2.Core.dll","$stage/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$stage/runtimes/win-x64/native/WebView2Loader.dll" $stage
 Copy-Item "$stage/node-v24.14.0-win-x64/LICENSE" "$stage/NODE-LICENSE.txt"
-Copy-Item guard.js,conversation.js,participation.js,admin.js,asr.js,bot.js,engine.js,live.js,search.js,voice.js,desktop.js,ui.html,personality.txt,speech.ps1,package*.json $stage
+Copy-Item archive.js,people.js,tuning.js,guard.js,conversation.js,participation.js,admin.js,asr.js,bot.js,engine.js,live.js,search.js,voice.js,desktop.js,ui.html,personality.txt,speech.ps1,package*.json $stage
 $hash=(Get-FileHash package-lock.json).Hash
 if(!(Test-Path dist/runtime.zip) -or !(Test-Path dist/runtime.hash) -or (Get-Content dist/runtime.hash) -ne $hash){
  Push-Location $stage
@@ -41,6 +42,6 @@ $f=[IO.File]::Create("$dist/Katya.ico")
 $f.Close()
 if($env:BUILD_RUNTIME){return}
 $compiler="$env:windir/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /out:dist/Katya.exe /win32icon:dist/Katya.ico /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll /r:System.Security.dll "/r:$stage/Microsoft.Web.WebView2.Core.dll" "/r:$stage/Microsoft.Web.WebView2.WinForms.dll" /resource:dist/runtime.zip,runtime /resource:dist/app.zip,app Desktop.cs
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /out:dist/$OutputName /win32icon:dist/Katya.ico /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll /r:System.Security.dll "/r:$stage/Microsoft.Web.WebView2.Core.dll" "/r:$stage/Microsoft.Web.WebView2.WinForms.dll" /resource:dist/runtime.zip,runtime /resource:dist/app.zip,app Desktop.cs
 if($LASTEXITCODE){throw 'C# compile failed'}
-Get-FileHash dist/Katya.exe
+Get-FileHash dist/$OutputName

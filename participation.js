@@ -1,3 +1,4 @@
+const G = require("./guard");
 // Ambient text lives only in this process, scoped to one Discord channel.
 class Participation {
   constructor({
@@ -23,6 +24,7 @@ class Participation {
     return this.rooms.get(r.id) === r && this.engine.room(r.id);
   }
   add(m, q, direct, elsewhere) {
+    if (G.suspicious(q) || G.draft(q)) return;
     const id = m.channelId;
     if (!this.engine.room(id)) return;
     const r = this.rooms.get(id) || { id, items: [], last: 0, version: 0 };
@@ -45,7 +47,7 @@ class Participation {
     if (this.engine.cfg.memory === false && !candidate) return;
     r.items.push({
       m,
-      name: m.member?.displayName || m.author.displayName,
+      name: G.displayName(m.member?.displayName || m.author.displayName),
       q,
       time,
       pending: candidate,
@@ -98,12 +100,17 @@ class Participation {
             ? []
             : this.engine
                 .recent([batch[0].m.guildId, scope, ""].join("/"))
-                .filter((t) => this.now() - t.at < 90000)
+                .filter(
+                  (t) =>
+                    this.now() - t.at < 90000 &&
+                    G.safeNote(t.said) &&
+                    G.safeNote(t.reply),
+                )
                 .slice(-2);
         const previous = past
           .map(
             (t) =>
-              t.name +
+              G.displayName(t.name) +
               ": " +
               t.said.slice(0, 110) +
               "\nТы: " +

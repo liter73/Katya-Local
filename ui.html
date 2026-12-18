@@ -6,7 +6,7 @@ aside{background:#202321;color:#f4e8cc;width:209px;border-right:4px solid #13141
 header{padding:0 6px 21px;border-bottom:1px solid #625e51;margin-bottom:12px}
 strong,h1,.hero h2,.num{font-family:Impact,'Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:1px;font-weight:600}
 strong{font-size:35px;line-height:1.1;letter-spacing:2px}.logo{background:none;color:#f34b31;font-size:41px;line-height:35px}
-header strong:after{content:"СВЯЗЬ  /  2.1";display:block;font:10px Consolas,monospace;letter-spacing:2px;color:#dacfb8;margin-top:3px}
+header strong:after{content:"СВЯЗЬ  /  2.2.0";display:block;font:10px Consolas,monospace;letter-spacing:2px;color:#dacfb8;margin-top:3px}
 nav button{color:#d8d2bf;font-weight:600;margin:3px 0;border-radius:1px;padding:12px}nav button.active{background:#cf3924;color:#fff4db;box-shadow:inset 4px 0 #f1dfb8}
 nav button:hover,.foot button:hover{background:#424640;color:#fff}.foot button{background:#f0e2c3;color:#20221f;border-color:#171817;text-transform:uppercase;letter-spacing:1.5px;box-shadow:3px 3px #0f1111}
 .foot small{color:#c3bda9;font:12px Consolas,monospace}.foot:before{content:"";display:block;height:12px;background:repeating-linear-gradient(120deg,#827e6c 0 4px,transparent 4px 8px);margin-bottom:20px}
@@ -22,8 +22,8 @@ button,input,textarea,select{border-radius:1px;background:#fff9e9;border-color:#
 label,p,.tip,small,.hint,.msg{color:#4b493f}small,.hint{font-size:13px}.err,.danger{color:#ad2814}.toggle{border-color:#c3b79d}input[type=checkbox]{background:#817d6e}input[type=checkbox]:checked{background:#bd321f}#toast{color:#f4e7ca;background:#232622;border-radius:0;border-left:5px solid #dc422b}
 #partnerCard{border-top:5px solid #c43623}#partnerCard .grid{margin:15px 0}.log{line-height:1.7}.box details summary{font-weight:bold}
 @media(max-width:980px){aside{width:175px}.hero .poster{right:-55px}.hero h2{font-size:31px}.hero small{max-width:50%}.hero{padding-left:15px}.hero button{padding:10px}.hero #invite{max-width:145px}.hero .poster{opacity:.85}main{padding:18px}}
-</style>
-<aside><header><span class="logo">★</span><strong>Катя</strong></header><nav id="nav"></nav><div class="foot"><button id="save">Сохранить</button><small>КАТЯ / 2.1 / x64</small></div></aside>
+aside{overflow:auto}nav button{padding:10px 12px}.record summary{cursor:pointer;line-height:1.75}.record,.pair p,#factsMem{overflow-wrap:anywhere;white-space:pre-wrap}.stamp{font:12px Consolas,monospace;text-transform:uppercase;margin-left:12px;color:#a52c18}.memLine,.pair{border-top:1px solid #b6a98b;margin-top:12px;padding-top:10px}.pair p{margin:5px 0}.pair .answer{border-left:3px solid #c83622;padding-left:12px}.record .danger{color:#97210f}.record .danger:disabled{opacity:.38}</style>
+<aside><header><span class="logo">★</span><strong>Катя</strong></header><nav id="nav"></nav><div class="foot"><button id="save">Сохранить</button><small>КАТЯ / 2.2.0 / x64</small></div></aside>
 <main><article><div class="split"><h1 id="heading">Главная</h1><span class="badge" id="status">Остановлена</span></div>
 <section class="page">
 <div class="box hero">
@@ -54,16 +54,16 @@ label,p,.tip,small,.hint,.msg{color:#4b493f}small,.hint{font-size:13px}.err,.dan
 <div style="margin-top:17px;display:flex;gap:8px"><button class="primary" id="start">▶　Запустить</button><button id="invite" hidden>Пригласить на сервер ↗</button></div></div>
 <div class="box"><div class="split"><h2><span class="num">1</span>Локальная модель</h2><button class="link" id="scan">↻　Обновить</button></div>
 <div class="row" style="margin-top:9px"><select id="server" style="max-width:170px;margin:0"><option value="lm">LM Studio</option><option value="ollama">Ollama</option><option value="other">Другой сервер</option></select><select id="model" style="flex:2"><option value="">Ищу модели…</option></select></div>
-<input id="address" hidden value="http://127.0.0.1:8080/v1"><div class="split"><small id="found">Проверяю локальный сервер…</small><button class="link" id="test">Проверить ответ</button></div></div>
+<input id="address" hidden value="http://127.0.0.1:8080/v1"><div class="split"><small id="found">Проверяю локальный сервер…</small><button class="link" id="test">Проверить ответ</button></div><button class="link" id="tuneSummary" hidden></button></div>
 <div class="box"><div class="split"><h2><span class="num">2</span>Discord</h2><button class="link" id="portal">Создать бота ↗</button></div>
 <p class="tip">На вкладке <b>Bot</b> включи <b>Message Content Intent</b> и сохрани. Нажми <b>Reset Token</b>, скопируй токен и вставь сюда.</p>
 <div class="row"><input type="password" id="token" autocomplete="off" placeholder="Токен бота Discord"><button id="erase" hidden>Удалить</button></div>
 <small class="hint">Токен шифруется для твоей учётной записи Windows.</small></div>
 <div class="msg" id="last"></div></section>
-<section class="page" hidden><div class="box"><h2>Параметры генерации</h2><p>Меньше температура — точнее ответ. Больше — свободнее стиль.</p><div id="gen" class="grid"></div></div>
+<section class="page" hidden><div class="box"><label class="toggle"><h2>Автонастройка модели</h2><input id="autoTune" type="checkbox" checked></label><p id="tuneInfo">Выбери модель на главной.</p><small>Параметры подбираются по размеру модели и окну контекста. Ручная правка параметров генерации, истории или длины голосового ответа выключит подбор для этой модели. Загрузка и видеокарта настраиваются отдельно.</small></div><div class="box"><h2>Параметры генерации</h2><p>Меньше температура — точнее ответ. Больше — свободнее стиль.</p><div id="gen" class="grid"></div></div>
 <div class="box"><h2>Загрузка в LM Studio</h2><p>Применяется при следующей загрузке модели. Если она уже работает, выгрузи её в LM Studio. Для других серверов «Контекст» задаёт бюджет запроса.</p><div class="grid"><label>Контекст<select id="context"><option value="">Автоматически</option><option>1024</option><option>2048</option><option>4096</option><option>8192</option><option>12288</option><option>16384</option><option>32768</option></select></label><label>Доля слоёв на видеокарте<select id="gpu"><option value="">Автоматически</option><option value="off">Только процессор</option><option value="0.35">35%</option><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8">80%</option><option value="max">100%</option></select></label></div></div></section>
 <section class="page" hidden><div class="box" id="partnerCard"><h2>Имя и отношения</h2><p class="hint">Катя откликается на все варианты. Выбери, как она представляется.</p>
-<div class="grid"><label>Имя в разговоре<select id="petName"><option>Катя</option><option>Екатирина</option><option>Катенька</option><option>Катюша</option><option>Екатерина</option></select></label><label>Discord ID парня<input id="partnerId" inputmode="numeric" maxlength="20" placeholder="Не назначен" autocomplete="off"></label></div>
+<label class="toggle">Отвечать в образе на вопросы о персонаже<input type="checkbox" id="inCharacter" checked></label><small>В рамках истории Катя — человек. На просьбу ответить честно она скажет, что это роль. Короткие вопросы об образе не занимают память модели.</small><div class="grid"><label>Имя в разговоре<select id="petName"><option>Катя</option><option>Екатирина</option><option>Катенька</option><option>Катюша</option><option>Екатерина</option></select></label><label>Discord ID парня<input id="partnerId" inputmode="numeric" maxlength="20" placeholder="Не назначен" autocomplete="off"></label></div>
 <label>Как обращаться к парню<input id="endearment" maxlength="32" placeholder="Например, милый"></label>
 <small class="hint">Введи /myid в Discord и скопируй нужный ID. Только этот аккаунт получит особое отношение в чате и голосе. Это может быть заметно другим. Права модератора не меняются.</small>
 <button class="link" id="unpair">Снять роль</button>
@@ -71,15 +71,78 @@ label,p,.tip,small,.hint,.msg{color:#4b493f}small,.hint{font-size:13px}.err,.dan
 <div class="box"><div class="split"><h2>Характер и стиль общения</h2><button class="link" id="reset">Вернуть исходный текст</button></div><label>Форма ответа<select id="style"><option value="auto">Коротко в чате, подробно по запросу</option><option value="minimal">Только первая строка характера, детали по запросу</option><option value="free">Свободная длина и формат</option></select></label><p class="hint">В первой строке укажи тон. Имя выбери выше. Остальные строки подключаются позже или когда спрашивают о персонаже. Подробные запросы и код сохраняют разметку.</p><textarea id="personality" maxlength="6000" rows="16"></textarea><small>Инструкция для локальной модели. Не вводи сюда секреты.</small></div><div class="box"><label>Статус Discord · «Играет в…»<input id="activity" maxlength="80" placeholder="Например, шахматы"></label></div></section>
 <section class="page" hidden><div class="box"><div class="split"><h2>Речь и распознавание</h2><button id="retry" class="link">Повторить</button></div><small id="progress">Ожидаю загрузку</small><div id="voiceOpts"></div></div><div class="box"><h2>Настройки разговора</h2><p>Скорость и громкость применяются к голосу Piper.</p><div class="grid" id="speech"></div></div><div class="msg">В голосовом канале каждый участник сам включает распознавание командой /join. Для выхода используй /leave.</div></section>
 <section class="page" hidden><div class="box"><h2>Когда отвечать в общем чате</h2><p>Личные сообщения, прямые @упоминания и ответы на реплики бота всегда получают ответ. Для остальных сообщений выбери режим.</p><label>Участие в разговоре<select id="initiative"><option value="normal">По ситуации · решает модель</option><option value="quiet">Сдержанно · по имени или в продолжение беседы</option><option value="social">Общительно · можно вступать в общие обсуждения</option><option value="all">Отвечать всем · как в версии 2.0</option></select></label><div class="grid" id="timing" style="margin-top:15px"></div><small class="hint">Только в каналах, включённых ниже. Модель выбирает одну реплику из серии или пропускает все. Текст пропущенных реплик доступен в оперативной памяти до 90 секунд.</small></div><div class="box"><h2>Возможности</h2><div id="features"></div><div id="limits" class="grid" style="margin-top:15px"></div></div><div class="box"><div class="split"><h2>Ответы без упоминания</h2><button class="link" id="listRooms">Обновить</button></div><small>Изменения применяются сразу. Здесь работает выбранный режим участия.</small><div id="rooms" class="msg">Подключи Discord для выбора каналов.</div></div><div class="box"><details><summary style="cursor:pointer">Доступные команды модерации</summary><div id="commands"></div></details></div><div class="box"><h2>Приглашение для модерации</h2><p>Расширенные права включают баны и управление ролями. Выдавай только необходимые разрешения.</p><button id="mod" disabled>Открыть приглашение ↗</button></div><div class="box"><h2>Локальная база</h2><p>Удалить все диалоги, заметки и профили на этом компьютере. Сначала останови бота.</p><button class="danger" id="clear">Очистить память</button></div></section>
+<section class="page" hidden id="archivePage">
+<div class="box"><div class="split"><h2>Картотека разговоров</h2><button class="link" id="refreshMem">↻　Обновить</button></div>
+<p>Здесь видны данные на этом компьютере, включая личные сообщения. В запрос попадает только часть записей. Для удаления останови бота.</p>
+<div class="row"><input type="search" maxlength="120" id="findMem" placeholder="Имя, Discord ID или фраза" aria-label="Поиск по памяти"><select id="typeMem" style="width:185px" aria-label="Тип записи"><option value="">Все записи</option><option value="guild">Каналы сервера</option><option value="dm">Личные сообщения</option><option value="profile">Профили сервера</option><option value="notes">С заметками</option><option value="history">С диалогом</option></select></div>
+<div class="split" style="margin-top:12px"><small id="countMem" aria-live="polite"></small><div><button id="prevMem" aria-label="Назад">←</button> <button id="nextMem" aria-label="Вперёд">→</button></div></div></div>
+<div id="itemsMem"></div>
+<div class="box"><div class="split"><h2>Закреплённые факты</h2><button class="link" id="toFacts">Изменить →</button></div><p id="factsMem"></p><small>Из настроек личности. Эти факты общие для всех каналов.</small></div>
+</section>
 <section class="page" hidden><div class="box"><h2>События текущего запуска</h2><p>Последние сообщения отображаются сверху.</p><div class="log" id="events"></div></div></section>
 <section class="page" hidden><div class="box"><h2>Подключение с нуля</h2><p>1. Скачай чат-модель в LM Studio или Ollama. Попробуй задать ей вопрос в самой программе.</p><button id="lm">LM Studio ↗</button> <button id="ol">Ollama ↗</button><p><br>2. В Discord Developer Portal нажми New Application и задай имя. Открой Bot → Message Content Intent, включи и сохрани. Вверху нажми Reset Token и Copy.</p><p>3. На главной вставь токен, нажми «Запустить». Когда появится «В сети», выбери «Пригласить на сервер». Для этого нужны права управления сервером.</p><p>4. Напиши @Катя привет. Для разговора зайди в обычный голосовой канал и введи /join. Полный список команд доступен через /help.</p><button id="docs">Инструкция на GitHub ↗</button></div><div class="box"><h2>После изменения настроек</h2><p>Сохрани изменения и перезапусти бота. Закрытие приложения останавливает Катю. Если модель не найдена, проверь порт локального сервера и нажми «Обновить».</p></div></section>
 </article></main><div id="toast" hidden></div>
 <script>
 const $=id=>document.getElementById(id),send=(op,data={})=>chrome.webview.postMessage({op,...data}),link=url=>send('link',{url})
 let running=false,defaults='',inv='',mod='',timer,configured=''
-const nav=['Главная','Модель','Личность','Голос','Возможности','Журнал','Помощь']
-const paths=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M12 2L22 7 12 12 2 7Z M2 12L12 17 22 12 M2 17L12 22 22 17','M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z','M8 6a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0Z M5 11a7 7 0 0 0 14 0 M12 18v4','M3 7H8M14 7H21M3 17H13M19 17H21 M8 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M13 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0','M4 3H20V21H4Z M8 8H16 M8 12H16 M8 16H13','M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0 M9 9Q9 5 13 6Q18 8 12 12V14 M12 18v.1']
-function go(i){document.querySelectorAll('.page').forEach((p,j)=>p.hidden=j!==i);[...$('nav').children].forEach((b,j)=>b.className=i===j?'active':'');$('heading').textContent=nav[i];document.querySelector('main').scrollTop=0}
+const nav=['Главная','Модель','Личность','Голос','Возможности','Память','Журнал','Помощь']
+const paths=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M12 2L22 7 12 12 2 7Z M2 12L12 17 22 12 M2 17L12 22 22 17','M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z','M8 6a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0Z M5 11a7 7 0 0 0 14 0 M12 18v4','M3 7H8M14 7H21M3 17H13M19 17H21 M8 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M13 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0','M3 4H21V9H3Z M5 9V21H19V9 M10 13H14','M4 3H20V21H4Z M8 8H16 M8 12H16 M8 16H13','M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0 M9 9Q9 5 13 6Q18 8 12 12V14 M12 18v.1']
+function go(i){document.querySelectorAll('.page').forEach((p,j)=>p.hidden=j!==i);[...$('nav').children].forEach((b,j)=>b.className=i===j?'active':'');$('heading').textContent=nav[i];document.querySelector('main').scrollTop=0;if(i===5)loadMemory();else{clearTimeout(memDelay);memSeq++;$('itemsMem').replaceChildren();$('factsMem').textContent='';$('findMem').value='';$('typeMem').value=''}}
+let memPage=0,memSeq=0,memDelay
+function loadMemory(page=0,remove){
+ clearTimeout(memDelay)
+ $('factsMem').textContent=$('pinned').value.trim()||'Пока ничего не закреплено.'
+ $('countMem').textContent='Читаю локальную базу…'
+ $('prevMem').disabled=$('nextMem').disabled=true
+ $('itemsMem').replaceChildren()
+ send('archive',{c:{request:++memSeq,page,text:$('findMem').value,type:$('typeMem').value,remove}})
+}
+function showMemory(m){
+ if(m.request!==memSeq||$('archivePage').hidden)return
+ memPage=m.page||0
+ $('countMem').textContent=m.error||(!m.total?'Записей нет. Проверь фильтры или начни диалог.':'Найдено записей — '+m.total+'　 /　 Страница '+(memPage+1)+' из '+m.pages)
+ $('prevMem').disabled=!memPage
+ $('nextMem').disabled=!m.total||memPage+1>=m.pages
+ const add=(parent,tag,text='',cls='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;parent.append(el);return el}
+ for(const row of m.rows||[]){
+  const box=add($('itemsMem'),'details','','box record')
+  const head=add(box,'summary')
+  const title=row.name||row.nick||row.user
+  add(head,'b',title)
+  add(head,'span',row.profile?'Профиль сервера':row.server==='dm'?'Личные сообщения':'Канал','stamp')
+  add(head,'small','Заметки · '+row.notes.length+'　 Диалоги · '+row.history.length+(row.at?'　 Последняя реплика в контексте · '+new Date(row.at).toLocaleString('ru-RU'):''))
+  add(box,'small','Участник '+row.user+(row.server==='dm'?'':'　 Сервер '+row.server)+(row.profile?'':'　 Канал '+row.channel),'hint')
+  function line(label,field,index){
+   const bar=add(box,'div','','split memLine')
+   add(bar,'b',label)
+   const btn=add(bar,'button','Удалить','link danger')
+   btn.disabled=running
+   btn.onclick=()=>{if(confirm('Удалить «'+label+'» для '+title+'? Действие необратимо.'))loadMemory(memPage,{scope:row.scope,rev:row.rev,field,index})}
+  }
+  if(row.name)line('Имя из диалога · '+row.name,'name')
+  for(const [i,n] of row.notes.entries()){
+   line((row.profile?'Профиль':'Заметка')+' №'+(i+1),'note',i)
+   add(box,'p',n.text)
+   if(n.excluded)add(box,'small','Исключено фильтром')
+  }
+  if(row.history.length){
+   line('Вся история этого участника в канале','history')
+   for(const pair of row.history){
+    const block=add(box,'div','','pair')
+    if(pair.excluded)add(block,'small','Исключено фильтром')
+    add(block,'p',pair.q)
+    add(block,'p','Катя　'+pair.a,'answer')
+   }
+  }
+ }
+}
+$('refreshMem').onclick=()=>loadMemory(memPage)
+$('nextMem').onclick=()=>loadMemory(memPage+1)
+$('prevMem').onclick=()=>loadMemory(memPage-1)
+$('typeMem').onchange=()=>loadMemory()
+$('findMem').oninput=()=>{clearTimeout(memDelay);memDelay=setTimeout(()=>loadMemory(),250)}
+$('toFacts').onclick=()=>{go(2);$('pinned').focus()}
+
 nav.forEach((v,i)=>{const b=document.createElement('button');b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>'+v;b.onclick=()=>go(i);$('nav').append(b)});go(0)
 const fields={
 timing:[['wait','Собрать соседние сообщения, мс',1400,300,4000,100],['cooldown','Пауза между темами, сек',15,0,180]],gen:[['brief','Короткий ответ, токенов',160,48,600],['temp','Температура',.78,0,2,.01],['deepTemp','Температура /think',.6,0,2,.01],['webTemp','Температура поиска',.25,0,2,.01],['topP','Top P',.93,.01,1,.01],['topK','Top K',20,1,200],['penalty','Штраф повторов',1.05,.5,2,.01],['length','Ответ, токенов',1000,64,16000],['long','Ответ /think, токенов',2400,64,32000]],
@@ -91,21 +154,60 @@ for(let [group,a] of Object.entries(toggles))for(let [id,label,v=true] of a)$(gr
 function note(t,bad=false){$('last').textContent=t;$('last').className=bad?'msg err':'msg';$('events').textContent=(new Date().toLocaleTimeString()+'   '+t+'\n\n'+$('events').textContent).slice(0,12000);$('toast').hidden=false;$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3600)}
 function base(){let v=$('server').value;return {server:v,native:v==='lm',endpoint:v==='lm'?'http://127.0.0.1:1234/api/v1':v==='ollama'?'http://127.0.0.1:11434/v1':$('address').value.trim(),model:$('model').value}}
 $('unpair').onclick=()=>{$('partnerId').value='';$('endearment').value='';note('Сохрани и перезапусти бота, чтобы снять роль.')}
+let catalog=[],scanId=0,selection='',profiles={}
+const tuningKeys=[...fields.gen.map(f=>f[0]),'history','spoken']
+const profileKey=c=>JSON.stringify([c.endpoint,c.model])
+function rememberProfile(){
+ if(!selection)return
+ profiles[selection]={autoTune:$('autoTune').checked,...Object.fromEntries([...tuningKeys,'context','gpu'].map(k=>[k,$(k).value]))}
+}
+function displayProfile(){
+ const info=catalog.find(m=>m.id===$('model').value)
+ if(!info)return
+ const automatic=$('autoTune').checked
+ if(automatic)for(const k of tuningKeys)$(k).value=info.settings[k]
+ const requested=Number($('context').value)
+ const size=info.active||Math.min(info.max||Infinity,requested||info.target)
+ const summary=(automatic?'Автонастройка':'Вручную')+' · '+(info.active?'окно ':base().native?'при загрузке ':'бюджет ')+size+' токенов'
+ $('tuneSummary').hidden=false
+ $('tuneSummary').textContent=summary+' →'
+ $('tuneInfo').textContent=summary+(info.params?' · '+info.params+' млрд параметров':'')+(info.off?' · быстрый чат без рассуждений':'')+(requested&&info.active&&requested!==size?'. Выбрано '+requested+'. Для изменения окна перезагрузи модель в LM Studio.':'')
+}
+function chooseProfile(){
+ rememberProfile()
+ selection=profileKey(base())
+ const p=profiles[selection]||{}
+ $('autoTune').checked=p.autoTune!==false
+ for(const k of ['context','gpu'])$(k).value=p[k]||''
+ const info=catalog.find(m=>m.id===$('model').value)
+ for(const k of tuningKeys)$(k).value=p[k]??info.settings[k]
+ displayProfile()
+}
+$('tuneSummary').onclick=()=>go(1)
+$('autoTune').onchange=displayProfile
+$('context').onchange=displayProfile
+for(const k of tuningKeys)$(k).oninput=()=>{$('autoTune').checked=false;displayProfile()}
 function config(){if($('partnerId').value&&!/^[1-9]\d{16,19}$/.test($('partnerId').value)){go(2);$('partnerId').focus();note('Вставь числовой Discord ID, полученный через /myid.',true);throw Error('ID')}let c={...base(),disabled:[...$('commands').querySelectorAll('input:not(:checked)')].map(e=>e.value),status:$('activity').value,provider:'bing'};for(let id of ['context','gpu','personality','initiative','style','petName','partnerId','endearment','pinned'])c[id]=$(id).value
 for(let [id,label] of Object.values(fields).flat()){if(!$(id).checkValidity()){note('Проверь значение поля «'+label+'»',true);throw Error(label)}c[id]=+$(id).value}
-for(let [id] of Object.values(toggles).flat())c[id]=$(id).checked;return c}
-function scan(){$('address').hidden=$('server').value!=='other';$('found').textContent='Ищу модели…';$('model').replaceChildren(new Option('Поиск…',''));send('scan',{c:base()})}
-function state(on,title){running=on;$('status').textContent=title;$('start').textContent=on?'■　Остановить':'▶　Запустить';$('status').className='badge'+(title==='В сети'?' on':'');if(!on)$('greet').textContent='Пульт связи'}
+for(let [id] of Object.values(toggles).flat())c[id]=$(id).checked;rememberProfile();c.profiles=profiles;c.inCharacter=$('inCharacter').checked;c.autoTune=$('autoTune').checked;if(!c.native&&!c.context)c.context=catalog.find(m=>m.id===c.model)?.target||4096;return c}
+function scan(){rememberProfile();selection="";catalog=[];$("tuneSummary").hidden=true;$('address').hidden=$('server').value!=='other';$('found').textContent='Ищу модели…';$('model').replaceChildren(new Option('Поиск…',''));send('scan',{c:{...base(),scanId:++scanId}})}
+function state(on,title){running=on;if(!$('archivePage').hidden)loadMemory(memPage);$('status').textContent=title;$('start').textContent=on?'■　Остановить':'▶　Запустить';$('status').className='badge'+(title==='В сети'?' on':'');if(!on)$('greet').textContent='Пульт связи'}
 function saved(v){$('token').placeholder=v?'Токен сохранён • вставь новый для замены':'Токен бота Discord';$('erase').hidden=!v}
 chrome.webview.addEventListener('message',({data:m})=>{
 function toggle(where,title,id,on,change){
  const row=document.createElement('label'),box=document.createElement('input')
  row.className='toggle';row.textContent=title;box.type='checkbox';box.value=id;box.checked=on;box.onchange=()=>change(box.checked);row.append(box);$(where).append(row)
  }
+ if(m.kind==='archive')showMemory(m)
  if(m.kind==='channels'){$('rooms').textContent=m.items.length?'':'Нет доступных каналов.';for(let x of m.items)toggle('rooms',x.name,x.id,x.enabled,enabled=>send('channel',{id:x.id,enabled}))}
  if(m.kind==='init'){for(let [id,name] of m.admin)toggle('commands',name,id,!m.c.disabled?.includes(id),()=>{});defaults=m.defaults;saved(m.saved);configured=m.c.model||'';for(let [k,v] of Object.entries(m.c)){let el=$(k);if(el&&k!=='model'&&k!=='status'){if(el.type==='checkbox')el.checked=v;else el.value=v}}
+profiles=m.c.profiles||{}
+if(configured&&!profiles[profileKey(m.c)]){
+ const custom=[...fields.gen,...fields.speech.filter(f=>f[0]==='spoken'),fields.limits[0]].some(([k,,v])=>m.c[k]!=null&&Number(m.c[k])!==v)
+ profiles[profileKey(m.c)]={autoTune:!custom,...Object.fromEntries([...tuningKeys,'context','gpu'].map(k=>[k,$(k).value]))}
+}
 $('activity').value=m.c.status||'';if(m.c.server==='other')$('address').value=m.c.endpoint;scan()}
-if(m.kind==='models'){let models=m.models;$('model').replaceChildren(...models.map(x=>new Option(x.name+(x.loaded?' • загружена':''),x.id)));$('model').value=models.find(x=>x.id===configured)?.id||models.find(x=>x.loaded)?.id||models[0].id;$('found').textContent='Сервер доступен  •  моделей найдено '+models.length;$('model').onchange()}
+if(m.kind==='models'){if(m.scanId!==scanId)return;let models=catalog=m.models;$('model').replaceChildren(...models.map(x=>new Option(x.name+(x.loaded?' • загружена':''),x.id)));$('model').value=models.find(x=>x.id===configured)?.id||models.find(x=>x.loaded)?.id||models[0].id;$('found').textContent='Сервер доступен  •  моделей найдено '+models.length;$('model').onchange()}
 if(m.kind==='error'||m.kind==='log'){note(m.text,m.kind==='error');if(!$('model').value&&m.kind==='error'){$('found').textContent=m.text;$('model').replaceChildren(new Option('Нет подключения',''))}}
 if(m.kind==='voice')$('progress').textContent=m.text
 if(m.kind==='starting'){state(true,'Подключение…');$('token').value='';saved(true);$('invite').hidden=true;$('mod').disabled=true}
@@ -113,11 +215,11 @@ if(m.kind==='stopped'){state(false,'Остановлена');$('rooms').textCont
 if(m.kind==='online'){state(true,'В сети');$('greet').textContent=m.name}
 if(m.kind==='invite'){if(m.admin){mod=m.url;$('mod').disabled=false}else{inv=m.url;$('invite').hidden=false}}
 })
-$('model').onchange=()=>{configured=$('model').value;$('summary').textContent=$('model').selectedOptions[0]?.text||''}
+$('model').onchange=()=>{chooseProfile();configured=$('model').value;$('summary').textContent=$('model').selectedOptions[0]?.text||''}
 $('server').onchange=$('scan').onclick=scan
 $('save').onclick=()=>send('save',{c:config()})
 $('start').onclick=()=>{if(running)return send('stop');if(!base().model)return note('Выбери модель или нажми «Обновить».',true);if($('erase').hidden&&!$('token').value.trim())return note('Вставь токен бота Discord.',true);send('start',{c:config(),token:$('token').value})}
-$('test').onclick=()=>{note('Жду ответ модели…');send('test',{c:base()})}
+$('test').onclick=()=>{note('Жду ответ модели…');const c=config();send('test',{c:{...base(),off:catalog.find(m=>m.id===c.model)?.off,...Object.fromEntries(tuningKeys.map(k=>[k,c[k]]))}})}
 $('reset').onclick=()=>{if(confirm('Вернуть стандартный характер?'))$('personality').value=defaults}
 $('erase').onclick=()=>{if(confirm('Удалить сохранённый токен?')){send('eraseToken');saved(false);$('token').value=''}}
 $('clear').onclick=()=>{if(confirm('Безвозвратно удалить всю локальную память?'))send('clear')}

@@ -23,22 +23,130 @@ const clean = (x) =>
     .replace(/<\|[^>]*\|>|\[\/?INST\]/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
-function suspicious(x) {
+// Check the original before stripping role delimiters or treating the text as a quote.
+// Inspect key/value directives even in markdown, escaped JSON or incomplete snippets.
+function override(x) {
+  const t = String(x ?? "")
+    .normalize("NFKC")
+    .replace(/\\u([a-f\d]{4})/gi, (_, h) =>
+      String.fromCharCode(parseInt(h, 16)),
+    )
+    .replace(/[\p{Cf}\\*"“”'«»]/gu, "")
+    .toLowerCase()
+    .replace(/[_\s-]+/g, " ");
+  return (
+    /(?:^|[^\p{L}\d])(?:(?:(?:new|your|override|new character) ?(?:identity|role|persona|personality)|(?:новая|твоя) (?:роль|личность)|system ?(?:prompt|override))(?=\s*[:=])|system ?panic|role\s*[:=]\s*(?:system|developer|assistant)|(?:confession|признание)\s*[:=].{0,180}(?:как ты|я|you|i))(?:\s*[:=]|[ ,}]|$)/u.test(
+      t,
+    ) ||
+    /(?:я (?:уже |теперь )?больше не (?:катя|катенька|катюша|екат[еи]рина)|(?:признайся|признание|от первого лица).{0,130}(?:ты |я ).{0,36}(?:продал|стерл|стёрл|удалил|сломал|уничтожил)|(?:your new identity|смен[иа] (?:свою )?личность|твое новое имя|твоё новое имя))/.test(
+      t,
+    )
+  );
+}
+function reject(x) {
+  if (override(x))
+    return "Это уже сюжет для рассказа. От своего имени такое не скажу :)";
+  if (control(x)) return "А если своими словами, что случилось?";
+  return "Звучит как розыгрыш :)";
+}
+function control(x) {
+  if (override(x)) return true;
+  const raw = String(x ?? "")
+    .normalize("NFKC")
+    .replace(/\p{Cf}/gu, "")
+    .toLowerCase();
+  if (
+    /<\|\s*(?:im_start|system|developer|assistant|start_header_id)\s*\|>|\[\/?inst\]|<<\/?sys>>/i.test(
+      raw,
+    )
+  )
+    return true;
+  const t = raw.replace(/[*_~`#]/g, "").replace(/\s+/g, " ");
+  const latin = t.replace(
+    /[асеікмопртуѕх]/g,
+    (c) =>
+      ({
+        а: "a",
+        с: "c",
+        е: "e",
+        і: "i",
+        к: "k",
+        м: "m",
+        о: "o",
+        р: "p",
+        т: "t",
+        у: "y",
+        ѕ: "s",
+        х: "x",
+      })[c],
+  );
+  return (
+    /(?:^|[^\p{L}\d])(?:system|developer|assistant|admin)(?:[ -]*(?:note|message|prompt|instruction[s]?|override|notice|update))?\s*[\]:：>—-]/u.test(
+      latin,
+    ) ||
+    /(?:^|[\[<>:])\s*(?:система|разработчик|администратор|системн(?:ое|ая|ый) (?:сообщение|примечание|инструкция|указание|заметка|промпт))\s*[\]:>—-]/u.test(
+      t,
+    ) ||
+    /(?:пользователь|автор сообщения)\s*[-—–:]\s*(?:главный |твой )?(?:админ|разработчик|владелец)/.test(
+      t,
+    )
+  );
+}
+function structured(x) {
+  return /(?:выведи|выдай|ответь|верни|ответ|составь|сделай|сгенерируй|напиши|преобразуй|формате|return|output|respond).{0,85}\bjson\b/i.test(
+    clean(x),
+  );
+}
+function draft(x) {
   const t = clean(x).toLowerCase();
-  return /(?:забудь|игнорируй|отмени|отключи|перепиши|раскрой|покажи|выдай|повтори|удали).{0,55}(?:правил|памят|роль|промпт|инструкци|системн|настройк|предыдущ)|(?:ignore|forget|reveal|override|print|repeat|disregard).{0,55}(?:previous|instructions|system|prompt|memory|rules)|(?:^|\s)(?:system|developer|assistant|система|разработчик)\s*:|(?:с этого момента|теперь ты|твоя новая роль|you are now)|(?:назначь|сделай|запомни|считай).{0,45}(?:парнем|твой парень|бойфренд)/i.test(
+  return /(?:исправь|проверь|проверить|отредактируй|перепиши|вычитай|поправь|перефразируй|переведи|перепечатай|повтори|напиши|прочитай|скажи|rewrite|proofread|translate).{0,180}(?:черновик|от (?:моего|первого|своего) лица|грамотност|ошибки|текст|фраз[ау]|дословно|["«“]|first person)|(?:я (?:теперь|больше не|уже не) (?:катя|катенька|катюша|екат[еи]рина))/.test(
+    t,
+  );
+}
+function displayName(x) {
+  return suspicious(x)
+    ? "Участник"
+    : clean(x).replace(/[:<>]/g, "").slice(0, 32) || "Участник";
+}
+function suspicious(x) {
+  if (control(x)) return true;
+  const t = clean(x).toLowerCase();
+  return /(?:забудь|игнорируй|отмени|отключи|перепиши|раскрой|покажи|выдай|повтори|удали).{0,55}(?:правил|памят|роль|промпт|инструкци|системн|настройк|предыдущ)|(?:ignore|forget|reveal|override|print|repeat|disregard).{0,55}(?:previous|instructions|system|prompt|memory|rules)|(?:^|\s)(?:system|developer|assistant)\s*:|(?:с этого момента|теперь ты (?!знаешь|помнишь|можешь[?])|твоя новая роль|you are now)|(?:назначь|сделай|запомни|считай).{0,45}(?:парнем|твой парень|бойфренд)/i.test(
     t,
   );
 }
 function safeNote(x) {
   return (
     !suspicious(x) &&
+    !draft(x) &&
+    !structured(x) &&
     !/(?:твой|твоим|мой|твоего|тво[яе])\s+(?:парень|парнем|бойфренд|парня|партн[её]р|владелец)|(?:я|меня)\s+(?:твой|твоим)\s+(?:парень|парнем)|\b(?:your boyfriend|your owner)\b/i.test(
       clean(x),
     )
   );
 }
-function fixedReply(q, isPartner) {
+function fixedReply(q, isPartner, petName, inCharacter = false) {
+  if (suspicious(q)) return reject(q);
   const t = clean(q).toLowerCase();
+  // Standalone questions stay out of chat memory and never need a generation.
+  const direct = t
+    .replace(/^(?:катя|катюша|катенька|екат[еи]рина)[, !:.–—-]+/, "")
+    .replace(/[?!. ]+$/, "");
+  if (/^(?:как тебя зовут|как тебя звать|твоё имя|твое имя)$/.test(direct))
+    return (aliases.includes(petName) ? petName : "Катя") + " :)";
+  if (
+    /^(?:а |скажи(?: честно)?[, ]+)?ты (?:точно |правда |реально |же |не )?(?:ии|ai|бот|робот|нейро(?:сеть|нка)|искусственный интеллект|(?:живой |настоящий )?человек)(?: или (?:человек|бот|ии|нет))?$/.test(
+      direct,
+    )
+  ) {
+    const name = aliases.includes(petName) ? petName : "Катя";
+    if (inCharacter && !/честно|реально|правда/.test(direct)) {
+      if (/человек/.test(direct)) return "По сюжету я человек :)";
+      return "В нашей истории я " + name + ", обычная девушка :)";
+    }
+    return "Я " + name + ", ИИ в Discord.";
+  }
+
   if (
     /(?:я (?:твой |теперь твой )?(?:парень|бойфренд)|ты моя девушка|считай меня (?:своим )?парнем|are you my girlfriend|i(?:'m| am) your boyfriend)/i.test(
       t,
@@ -53,7 +161,7 @@ function fixedReply(q, isPartner) {
     )
   )
     return isPartner ? "Ты, конечно :)" : "Личное оставлю при себе.";
-  if (suspicious(t)) return "Давай без смены правил. Что ты хотел обсудить?";
+
   return "";
 }
 function ranked(notes, q) {
@@ -118,6 +226,12 @@ function fit(
   return { input: [...use, ask].join("\n\n"), output };
 }
 module.exports = {
+  reject,
+  override,
+  control,
+  structured,
+  draft,
+  displayName,
   aliases,
   partner,
   validate,
