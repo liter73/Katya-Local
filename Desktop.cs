@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
-[assembly: AssemblyVersion("2.4.0.0")]
+[assembly: AssemblyVersion("2.5.0.0")]
 [assembly: AssemblyProduct("Katya Local")]
 static class Program {
  internal static string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KatyaLocal");
@@ -37,7 +37,7 @@ static class Program {
      string tmp=bin+"-"+Guid.NewGuid();
      Directory.CreateDirectory(tmp);
      foreach(var n in new[]{"runtime","app"})using(var z=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream(n)))z.ExtractToDirectory(tmp);
-     File.WriteAllText(Path.Combine(tmp,"ok"),"2.4.0");
+     File.WriteAllText(Path.Combine(tmp,"ok"),"2.5.0");
      Directory.Move(tmp,bin);splash.Dispose();
     }
     VerifyApp();
@@ -73,7 +73,7 @@ class Window:Form{
  string secret=Path.Combine(Program.root,"token.bin");
  static UTF8Encoding utf=new UTF8Encoding(false);
  public Window(){
- Text="КАТЯ   /   Пульт связи   •   2.4.0";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+ Text="КАТЯ   /   Пульт связи   •   2.5.0";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
  StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(820,600);Size=new Size(1090,780);
  BackColor=Color.FromArgb(33,34,32); Controls.Add(view);Shown+=Open;
  FormClosed+=(s,e)=>{if(worker!=null&&!worker.HasExited)worker.StandardInput.Close();};

@@ -31,7 +31,7 @@ function endpoint(value) {
   return value.replace(/\/+$/, "");
 }
 function secret(text) {
-  return /(?:\b(?:password|token|secret|api[_ -]?key|bearer|private key)|пароль|токен|код подтверждения|секретный ключ)\s*[:= ]+\S{4,}|(?:^|\s)[\w-]{22,30}\.[\w-]{6,8}\.[\w-]{25,}|\bsk-[\w-]{18,}/iu.test(
+  return /(?:\b(?:password|token|secret|api[_ -]?key|bearer|private key)|пароль|токен|код подтверждения|секретный ключ)\s*[:= ]+\S{4,}|(?:^|\s)[\w-]{22,30}\.[\w-]{6,8}\.[\w-]{25,}|\bsk-[\w-]{18,}|\bAIza[\w-]{30,100}/iu.test(
     String(text),
   );
 }

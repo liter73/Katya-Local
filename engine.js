@@ -1,4 +1,5 @@
 const B = require("./boundary");
+const Gemini = require("./gemini");
 const Facts = require("./facts");
 const People = require("./people");
 const T = require("./tuning");
@@ -11,9 +12,11 @@ const cfg = fs.existsSync("settings.json")
   ? JSON.parse(fs.readFileSync("settings.json", "utf8").replace(/^\uFEFF/, ""))
   : { native: true };
 let key = cfg.model;
-const base = B.endpoint(cfg.endpoint || "http://127.0.0.1:1234/api/v1") + "/";
-let reasoning = false,
-  canThink = false,
+const cloud = Gemini.enabled(cfg);
+const base = cloud ? Gemini.endpoint : B.endpoint(cfg.endpoint || "http://127.0.0.1:1234/api/v1") + "/";
+let apiKey;
+let reasoning = cloud,
+  canThink = cloud,
   info,
   windowSize = Number(cfg.context) || 4096;
 const channel = (s) => s.split("/").slice(0, 2).join("/");
@@ -128,6 +131,10 @@ const read = operation("read", false),
 const room = (id, toggle = false) =>
   access(toggle, (db) => storage(db).room(id, toggle));
 async function ready() {
+  if (cloud) {
+    apiKey ||= Gemini.key();
+    return B.modelId(key);
+  }
   if (!cfg.native) return B.modelId(key);
   const run = (...args) =>
     execFileSync("lms", args, {
@@ -467,6 +474,7 @@ async function decide(batch, previous) {
   return C.choice(answer, batch.length);
 }
 async function generate(payload, image, timeout = 300000) {
+  if (cloud) return Gemini.generate(apiKey ||= Gemini.key(), payload, image, timeout);
   const { model, input } = payload;
   const content = image
     ? [

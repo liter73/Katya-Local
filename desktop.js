@@ -4,6 +4,7 @@ const fs = require("node:fs"),
   cp = require("node:child_process"),
   crypto = require("node:crypto");
 const T = require("./tuning");
+const Gemini = require("./gemini");
 const run = require("node:util").promisify(cp.execFile);
 process.chdir(process.env.KATYA_HOME);
 delete process.env.DISCORD_TOKEN;
@@ -36,7 +37,13 @@ function config() {
 const local = (c) => B.endpoint(c.endpoint);
 function save(c) {
   require("./guard").validate(c);
-  c.endpoint = local(c);
+  if (Gemini.enabled(c)) {
+    Gemini.key(c.apiKey);
+    Gemini.save(c.apiKey);
+    c.endpoint = Gemini.endpoint;
+    c.native = false;
+  } else c.endpoint = local(c);
+  delete c.apiKey;
   if (c.model) B.modelId(c.model);
   const prompt = c.personality;
   delete c.personality;
@@ -45,6 +52,11 @@ function save(c) {
   fs.writeFileSync("personality.txt", prompt || defaults);
 }
 async function scan(c) {
+  if (Gemini.enabled(c)) {
+    const models = (await Gemini.list(Gemini.key(c.apiKey))).map(m => T.describe(m, false));
+    if (!models.length) throw Error("Gemini API не вернул доступных чат-моделей.");
+    return send("models", { models, scanId: c.scanId });
+  }
   const url = local(c) + "/models";
   const read = async () => {
     const r = await fetch(url, {
@@ -221,16 +233,23 @@ async function handle({ op, c, token, saved, id, enabled }) {
             : defaults,
         },
         saved,
+        geminiSaved: Gemini.saved(),
         defaults,
       });
       require("./vault").migrate();
       if (!process.env.KATYA_CHECK && config().voice !== false) voices();
       break;
     case "scan":
-      await scan(c);
+      try { await scan(c); }
+      catch (e) { send("scanError", { scanId: c.scanId, text: e.message }); }
+      break;
+    case "eraseGemini":
+      Gemini.erase();
+      send("geminiSaved", { saved: Gemini.saved() });
       break;
     case "save":
       save(c);
+      send("geminiSaved", { saved: Gemini.saved() });
       text(
         "log",
         bot
@@ -242,6 +261,7 @@ async function handle({ op, c, token, saved, id, enabled }) {
       if (c.voice) voices();
       if (!c.model) throw Error("Сначала выбери модель.");
       save(c);
+      send("geminiSaved", { saved: Gemini.saved() });
       start(token);
       break;
     case "stop":
@@ -278,6 +298,13 @@ async function handle({ op, c, token, saved, id, enabled }) {
     }
     case "test": {
       if (!c.model) throw Error("Сначала выбери модель.");
+      if (Gemini.enabled(c)) {
+        const answer = await Gemini.generate(Gemini.key(c.apiKey), {
+          model: c.model, input: [{ content: "Скажи привет по-русски одним словом" }],
+          temperature: c.temp, top_p: c.topP, max_output_tokens: c.brief || 144, reasoning: "off",
+        }, null, 120000);
+        return text("log", "Ответ Gemini • " + answer.slice(0, 120));
+      }
       const url = local(c) + (c.native ? "/chat" : "/chat/completions");
       const q = "Скажи привет по-русски одним словом";
       const body = c.native
