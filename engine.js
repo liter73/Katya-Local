@@ -1,4 +1,5 @@
 const B = require("./boundary");
+const LU = require("./lu");
 const Gemini = require("./gemini");
 const Facts = require("./facts");
 const People = require("./people");
@@ -13,7 +14,9 @@ const cfg = fs.existsSync("settings.json")
   : { native: true };
 let key = cfg.model;
 const cloud = Gemini.enabled(cfg);
-const base = cloud ? Gemini.endpoint : B.endpoint(cfg.endpoint || "http://127.0.0.1:1234/api/v1") + "/";
+const lu = LU.enabled(cfg);
+if (lu) cfg.native = false;
+const base = lu ? LU.endpoint + "/" : cloud ? Gemini.endpoint : B.endpoint(cfg.endpoint || "http://127.0.0.1:1234/api/v1") + "/";
 let apiKey;
 let reasoning = cloud,
   canThink = cloud,
@@ -188,7 +191,7 @@ async function ready() {
   }
   if (!models.length) throw Error("Не удалось загрузить модель");
   windowSize = info.active || Number(cfg.context) || info.target;
-  if (cfg.autoTune) Object.assign(cfg, info.settings);
+  if (cfg.autoTune) Object.assign(cfg, T.tune(info.params, windowSize, cfg.mode).settings);
   return B.modelId(models[0].id);
 }
 async function ask(
@@ -492,16 +495,18 @@ async function generate(payload, image, timeout = 300000) {
         ],
         temperature: payload.temperature,
         top_p: payload.top_p,
+        ...(lu ? LU.options(model, payload.top_k, payload.repeat_penalty) : {}),
         max_tokens: payload.max_output_tokens,
         stream: false,
       };
   const r = await fetch(base + (cfg.native ? "chat" : "chat/completions"), {
     method: "POST",
     redirect: "error",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(lu ? LU.headers(apiKey ||= LU.key()) : {}) },
     signal: AbortSignal.timeout(timeout),
     body: JSON.stringify(body),
   });
+  if (lu) LU.check(r);
   const result = await B.json(r);
   if (!r.ok) {
     const err = Error("Сервер модели: " + r.status);

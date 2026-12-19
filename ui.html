@@ -6,7 +6,7 @@ aside{background:#202321;color:#f4e8cc;width:209px;border-right:4px solid #13141
 header{padding:0 6px 21px;border-bottom:1px solid #625e51;margin-bottom:12px}
 strong,h1,.hero h2,.num{font-family:Impact,'Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:1px;font-weight:600}
 strong{font-size:35px;line-height:1.1;letter-spacing:2px}.logo{background:none;color:#f34b31;font-size:41px;line-height:35px}
-header strong:after{content:"СВЯЗЬ  /  2.5.0";display:block;font:10px Consolas,monospace;letter-spacing:2px;color:#dacfb8;margin-top:3px}
+header strong:after{content:"СВЯЗЬ  /  2.6.0";display:block;font:10px Consolas,monospace;letter-spacing:2px;color:#dacfb8;margin-top:3px}
 nav button{color:#d8d2bf;font-weight:600;margin:3px 0;border-radius:1px;padding:12px}nav button.active{background:#cf3924;color:#fff4db;box-shadow:inset 4px 0 #f1dfb8}
 nav button:hover,.foot button:hover{background:#424640;color:#fff}.foot button{background:#f0e2c3;color:#20221f;border-color:#171817;text-transform:uppercase;letter-spacing:1.5px;box-shadow:3px 3px #0f1111}
 .foot small{color:#c3bda9;font:12px Consolas,monospace}.foot:before{content:"";display:block;height:12px;background:repeating-linear-gradient(120deg,#827e6c 0 4px,transparent 4px 8px);margin-bottom:20px}
@@ -23,7 +23,7 @@ label,p,.tip,small,.hint,.msg{color:#4b493f}small,.hint{font-size:13px}.err,.dan
 #partnerCard{border-top:5px solid #c43623}#partnerCard .grid{margin:15px 0}.log{line-height:1.7}.box details summary{font-weight:bold}
 @media(max-width:980px){aside{width:175px}.hero .poster{right:-55px}.hero h2{font-size:31px}.hero small{max-width:50%}.hero{padding-left:15px}.hero button{padding:10px}.hero #invite{max-width:145px}.hero .poster{opacity:.85}main{padding:18px}}
 aside{overflow:auto}nav button{padding:10px 12px}.record summary{cursor:pointer;line-height:1.75}.record,.pair p,#factsMem{overflow-wrap:anywhere;white-space:pre-wrap}.stamp{font:12px Consolas,monospace;text-transform:uppercase;margin-left:12px;color:#a52c18}.memLine,.pair{border-top:1px solid #b6a98b;margin-top:12px;padding-top:10px}.pair p{margin:5px 0}.pair .answer{border-left:3px solid #c83622;padding-left:12px}.record .danger{color:#97210f}.record .danger:disabled{opacity:.38}</style>
-<aside><header><span class="logo">★</span><strong>Катя</strong></header><nav id="nav"></nav><div class="foot"><button id="save">Сохранить</button><small>КАТЯ / 2.5.0 / x64</small></div></aside>
+<aside><header><span class="logo">★</span><strong>Катя</strong></header><nav id="nav"></nav><div class="foot"><button id="save">Сохранить</button><small>КАТЯ / 2.6.0 / x64</small></div></aside>
 <main><article><div class="split"><h1 id="heading">Главная</h1><span class="badge" id="status">Остановлена</span></div>
 <section class="page">
 <div class="box hero">
@@ -53,15 +53,15 @@ aside{overflow:auto}nav button{padding:10px 12px}.record summary{cursor:pointer;
 <h2 id="greet">Пульт связи</h2><small id="summary">Выбери модель и подключи Discord</small>
 <div style="margin-top:17px;display:flex;gap:8px"><button class="primary" id="start">▶　Запустить</button><button id="invite" hidden>Пригласить на сервер ↗</button></div></div>
 <div class="box"><div class="split"><h2><span class="num">1</span>Источник модели</h2><button class="link" id="scan">↻　Обновить</button></div>
-<div class="row" style="margin-top:9px"><select id="server" style="max-width:170px;margin:0"><optgroup label="Локальные модели"><option value="lm">LM Studio</option><option value="ollama">Ollama</option><option value="other">Другой сервер</option></optgroup><optgroup label="Облачные API"><option value="gemini">Google Gemini API</option></optgroup></select><select id="model" style="flex:2"><option value="">Ищу модели…</option></select></div>
-<input id="address" hidden value="http://127.0.0.1:8080/v1"><div id="apiPanel" hidden><label>API-ключ Gemini<div class="row"><input id="apiKey" type="password" autocomplete="off" placeholder="Ключ Google AI Studio"><button id="eraseGemini" hidden>Удалить</button></div></label><small>Ключ шифруется Windows. При работе через Gemini текст, контекст и вложения запроса передаются Google. Возможны лимиты и платные запросы.</small></div><div class="split"><small id="found">Проверяю сервер модели…</small><button class="link" id="test">Проверить ответ</button></div><button class="link" id="tuneSummary" hidden></button></div>
+<div class="row" style="margin-top:9px"><select id="server" style="max-width:170px;margin:0"><optgroup label="Локальные модели"><option value="lm">LM Studio</option><option value="lu">LU · Local API</option><option value="ollama">Ollama</option><option value="other">Другой сервер</option></optgroup><optgroup label="Облачные API"><option value="gemini">Google Gemini API</option></optgroup></select><select id="model" style="flex:2"><option value="">Ищу модели…</option></select></div>
+<input id="address" hidden value="http://127.0.0.1:8080/v1"><div id="luPanel" hidden><small>В LU открой Settings → Voice &amp; Remote → Local API, включи порт 8129 и загрузи модель. Вставь токен и нажми «Обновить».</small><div class="row"><input id="luToken" type="password" autocomplete="off" placeholder="Токен Local API"><button id="eraseLU" hidden>Удалить</button></div></div><div id="apiPanel" hidden><label>API-ключ Gemini<div class="row"><input id="apiKey" type="password" autocomplete="off" placeholder="Ключ Google AI Studio"><button id="eraseGemini" hidden>Удалить</button></div></label><small>Ключ шифруется Windows. При работе через Gemini текст, контекст и вложения запроса передаются Google. Возможны лимиты и платные запросы.</small></div><div class="split"><small id="found">Проверяю сервер модели…</small><button class="link" id="test">Проверить ответ</button></div><button class="link" id="tuneSummary" hidden></button></div>
 <div class="box"><div class="split"><h2><span class="num">2</span>Discord</h2><button class="link" id="portal">Создать бота ↗</button></div>
 <p class="tip">На вкладке <b>Bot</b> включи <b>Message Content Intent</b> и сохрани. Нажми <b>Reset Token</b>, скопируй токен и вставь сюда.</p>
 <div class="row"><input type="password" id="token" autocomplete="off" placeholder="Токен бота Discord"><button id="erase" hidden>Удалить</button></div>
 <small class="hint">Токен шифруется для твоей учётной записи Windows.</small></div>
 <div class="msg" id="last"></div></section>
-<section class="page" hidden><div class="box"><label class="toggle"><h2>Автонастройка модели</h2><input id="autoTune" type="checkbox" checked></label><p id="tuneInfo">Выбери модель на главной.</p><small>Параметры подбираются по размеру модели и окну контекста. Ручная правка параметров генерации, истории или длины голосового ответа выключит подбор для этой модели. Загрузка и видеокарта настраиваются отдельно.</small></div><div class="box"><h2>Параметры генерации</h2><p>Меньше температура — точнее ответ. Больше — свободнее стиль.</p><div id="gen" class="grid"></div></div>
-<div class="box"><h2>Загрузка в LM Studio</h2><p>Применяется при следующей загрузке модели. Если она уже работает, выгрузи её в LM Studio. Для других серверов «Контекст» задаёт бюджет запроса.</p><div class="grid"><label>Контекст<select id="context"><option value="">Автоматически</option><option>1024</option><option>2048</option><option>4096</option><option>8192</option><option>12288</option><option>16384</option><option>32768</option></select></label><label id="gpuLabel">Доля слоёв на видеокарте<select id="gpu"><option value="">Автоматически</option><option value="off">Только процессор</option><option value="0.35">35%</option><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8">80%</option><option value="max">100%</option></select></label></div></div></section>
+<section class="page" hidden><div class="box"><label class="toggle"><h2>Автонастройка модели</h2><input id="autoTune" type="checkbox" checked></label><select id="mode"><option value="fast">Быстрее · меньше истории и короче ответы</option><option value="balanced" selected>Баланс</option><option value="detail">Подробнее · больше истории и длиннее ответы</option></select><p id="tuneInfo">Выбери модель на главной.</p><small>Параметры подбираются по размеру модели и окну контекста. Ручная правка параметров генерации, истории или длины голосового ответа выключит подбор для этой модели. Загрузка и видеокарта настраиваются отдельно.</small></div><div class="box"><h2>Параметры генерации</h2><p>Меньше температура — точнее ответ. Больше — свободнее стиль.</p><div id="gen" class="grid"></div></div>
+<div class="box"><h2>Контекст и загрузка</h2><p>Применяется при следующей загрузке модели. Если она уже работает, выгрузи её в LM Studio. Для других серверов «Контекст» задаёт бюджет запроса.</p><div class="grid"><label>Контекст<select id="context"><option value="">Автоматически</option><option>1024</option><option>2048</option><option>4096</option><option>8192</option><option>12288</option><option>16384</option><option>32768</option></select></label><label id="gpuLabel">Доля слоёв на видеокарте<select id="gpu"><option value="">Автоматически</option><option value="off">Только процессор</option><option value="0.35">35%</option><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8">80%</option><option value="max">100%</option></select></label></div></div></section>
 <section class="page" hidden><div class="box" id="partnerCard"><h2>Имя и отношения</h2><p class="hint">Катя откликается на все варианты. Выбери, как она представляется.</p>
 <label class="toggle">Отвечать в образе на вопросы о персонаже<input type="checkbox" id="inCharacter" checked></label><small>В рамках истории Катя — человек. На просьбу ответить честно она скажет, что это роль. Короткие вопросы об образе не занимают память модели.</small><div class="grid"><label>Имя в разговоре<select id="petName"><option>Катя</option><option>Екатирина</option><option>Катенька</option><option>Катюша</option><option>Екатерина</option></select></label><label>Discord ID парня<input id="partnerId" inputmode="numeric" maxlength="20" placeholder="Не назначен" autocomplete="off"></label></div>
 <label>Как обращаться к парню<input id="endearment" maxlength="32" placeholder="Например, милый"></label>
@@ -80,9 +80,10 @@ aside{overflow:auto}nav button{padding:10px 12px}.record summary{cursor:pointer;
 <div class="box"><div class="split"><h2>Закреплённые факты</h2><button class="link" id="toFacts">Изменить →</button></div><p id="factsMem"></p><small>Из настроек личности. Эти факты общие для всех каналов.</small></div>
 </section>
 <section class="page" hidden><div class="box"><h2>События текущего запуска</h2><p>Последние сообщения отображаются сверху.</p><div class="log" id="events"></div></div></section>
-<section class="page" hidden><div class="box"><h2>Подключение с нуля</h2><p>1. Скачай чат-модель в LM Studio или Ollama либо выбери Google Gemini API на главной и введи ключ.</p><button id="lm">LM Studio ↗</button> <button id="ol">Ollama ↗</button><p><br>2. В Discord Developer Portal нажми New Application и задай имя. Открой Bot → Message Content Intent, включи и сохрани. Вверху нажми Reset Token и Copy.</p><p>3. На главной вставь токен, нажми «Запустить». Когда появится «В сети», выбери «Пригласить на сервер». Для этого нужны права управления сервером.</p><p>4. Напиши @Катя привет. Для разговора зайди в обычный голосовой канал и введи /join. Полный список команд доступен через /help.</p><button id="docs">Инструкция на GitHub ↗</button></div><div class="box"><h2>После изменения настроек</h2><p>Сохрани изменения и перезапусти бота. Закрытие приложения останавливает Катю. Если модель не найдена, проверь подключение, порт или API-ключ и нажми «Обновить».</p></div></section>
+<section class="page" hidden><div class="box"><h2>Подключение с нуля</h2><p>1. Скачай чат-модель в LU (Local API), LM Studio или Ollama либо выбери Google Gemini API на главной и введи ключ.</p><button id="lm">LM Studio ↗</button> <button id="ol">Ollama ↗</button><p><br>2. В Discord Developer Portal нажми New Application и задай имя. Открой Bot → Message Content Intent, включи и сохрани. Вверху нажми Reset Token и Copy.</p><p>3. На главной вставь токен, нажми «Запустить». Когда появится «В сети», выбери «Пригласить на сервер». Для этого нужны права управления сервером.</p><p>4. Напиши @Катя привет. Для разговора зайди в обычный голосовой канал и введи /join. Полный список команд доступен через /help.</p><button id="docs">Инструкция на GitHub ↗</button></div><div class="box"><h2>После изменения настроек</h2><p>Сохрани изменения и перезапусти бота. Закрытие приложения останавливает Катю. Если модель не найдена, проверь подключение, порт или API-ключ и нажми «Обновить».</p></div></section>
 </article></main><div id="toast" hidden></div>
 <script nonce="__KATYA_NONCE__">
+/*KATYA_TUNING*/
 const $=id=>document.getElementById(id),send=(op,data={})=>chrome.webview.postMessage({op,...data}),link=url=>send('link',{url})
 let running=false,defaults='',inv='',mod='',timer,configured=''
 const nav=['Главная','Модель','Личность','Голос','Возможности','Память','Журнал','Помощь']
@@ -154,23 +155,25 @@ const toggles={voiceOpts:[['voice','Голосовые каналы'],['interrup
 for(let [group,a] of Object.entries(fields))for(let [id,label,v,min,max,step] of a)$(group).insertAdjacentHTML('beforeend','<label>'+label+'<input required type="number" id="'+id+'" min="'+min+'" max="'+max+'" step="'+(step||1)+'" value="'+v+'"></label>')
 for(let [group,a] of Object.entries(toggles))for(let [id,label,v=true] of a)$(group).insertAdjacentHTML('beforeend','<label class="toggle">'+label+'<input type="checkbox" id="'+id+'" '+(v?'checked':'')+'></label>')
 function note(t,bad=false){$('last').textContent=t;$('last').className=bad?'msg err':'msg';$('events').textContent=(new Date().toLocaleTimeString()+'   '+t+'\n\n'+$('events').textContent).slice(0,12000);$('toast').hidden=false;$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3600)}
-function base(){let v=$('server').value;return {server:v,native:v==='lm',endpoint:v==='lm'?'http://127.0.0.1:1234/api/v1':v==='ollama'?'http://127.0.0.1:11434/v1':v==='gemini'?'https://generativelanguage.googleapis.com/v1beta':$('address').value.trim(),model:$('model').value,...(v==='gemini'?{apiKey:$('apiKey').value.trim()}:{})}}
+function base(){let v=$('server').value;return {server:v,native:v==='lm',endpoint:v==='lu'?'http://127.0.0.1:8129/v1':v==='lm'?'http://127.0.0.1:1234/api/v1':v==='ollama'?'http://127.0.0.1:11434/v1':v==='gemini'?'https://generativelanguage.googleapis.com/v1beta':$('address').value.trim(),model:$('model').value,...(v==='lu'?{luToken:$('luToken').value.trim()}:v==='gemini'?{apiKey:$('apiKey').value.trim()}:{})}}
 $('unpair').onclick=()=>{$('partnerId').value='';$('endearment').value='';note('Сохрани и перезапусти бота, чтобы снять роль.')}
 let catalog=[],scanId=0,selection='',profiles={}
 const tuningKeys=[...fields.gen.map(f=>f[0]),'history','spoken']
 const profileKey=c=>JSON.stringify([c.endpoint,c.model])
 function rememberProfile(){
  if(!selection)return
- profiles[selection]={autoTune:$('autoTune').checked,...Object.fromEntries([...tuningKeys,'context','gpu'].map(k=>[k,$(k).value]))}
+ profiles[selection]={autoTune:$('autoTune').checked,...Object.fromEntries([...tuningKeys,'context','gpu','mode'].map(k=>[k,$(k).value]))}
 }
 function displayProfile(){
  const info=catalog.find(m=>m.id===$('model').value)
  if(!info)return
  const automatic=$('autoTune').checked
- if(automatic)for(const k of tuningKeys)$(k).value=info.settings[k]
+
  const requested=Number($('context').value)
  const size=info.active||Math.min(info.max||Infinity,requested||info.target)
- const summary=(automatic?'Автонастройка':'Вручную')+' · '+(info.active?'окно ':base().native?'при загрузке ':'бюджет ')+size+' токенов'
+ const preset=tune(info.params,size,$('mode').value)
+ if(automatic)for(const k of tuningKeys)$(k).value=preset.settings[k]
+ const summary=preset.tier+' · '+(automatic?'Автонастройка':'Вручную')+' · '+(info.active?'окно ':base().native?'при загрузке ':'бюджет ')+size+' токенов'
  $('tuneSummary').hidden=false
  $('tuneSummary').textContent=summary+' →'
  $('tuneInfo').textContent=summary+(info.params?' · '+info.params+' млрд параметров':'')+(info.off?' · быстрый чат без рассуждений':'')+(requested&&info.active&&requested!==size?'. Выбрано '+requested+'. Для изменения окна перезагрузи модель в LM Studio.':'')
@@ -180,21 +183,30 @@ function chooseProfile(){
  selection=profileKey(base())
  const p=profiles[selection]||{}
  $('autoTune').checked=p.autoTune!==false
- for(const k of ['context','gpu'])$(k).value=p[k]||''
+ for(const k of ['context','gpu','mode'])$(k).value=p[k]||(k==='mode'?'balanced':'')
  const info=catalog.find(m=>m.id===$('model').value)
  for(const k of tuningKeys)$(k).value=p[k]??info.settings[k]
  displayProfile()
 }
 $('tuneSummary').onclick=()=>go(1)
+$('mode').onchange=()=>{$('autoTune').checked=true;displayProfile()}
 $('autoTune').onchange=displayProfile
 $('context').onchange=displayProfile
 for(const k of tuningKeys)$(k).oninput=()=>{$('autoTune').checked=false;displayProfile()}
-function config(){if($('partnerId').value&&!/^[1-9]\d{16,19}$/.test($('partnerId').value)){go(2);$('partnerId').focus();note('Вставь числовой Discord ID, полученный через /myid.',true);throw Error('ID')}let c={...base(),disabled:[...$('commands').querySelectorAll('input:not(:checked)')].map(e=>e.value),status:$('activity').value,provider:'bing'};for(let id of ['context','gpu','personality','initiative','style','petName','partnerId','endearment','pinned'])c[id]=$(id).value
+function config(){if($('partnerId').value&&!/^[1-9]\d{16,19}$/.test($('partnerId').value)){go(2);$('partnerId').focus();note('Вставь числовой Discord ID, полученный через /myid.',true);throw Error('ID')}let c={...base(),disabled:[...$('commands').querySelectorAll('input:not(:checked)')].map(e=>e.value),status:$('activity').value,provider:'bing'};for(let id of ['context','gpu','mode','personality','initiative','style','petName','partnerId','endearment','pinned'])c[id]=$(id).value
 for(let [id,label] of Object.values(fields).flat()){if(!$(id).checkValidity()){note('Проверь значение поля «'+label+'»',true);throw Error(label)}c[id]=+$(id).value}
-for(let [id] of Object.values(toggles).flat())c[id]=$(id).checked;rememberProfile();c.profiles=profiles;c.inCharacter=$('inCharacter').checked;c.autoTune=$('autoTune').checked;if(!c.native&&!c.context)c.context=catalog.find(m=>m.id===c.model)?.target||4096;return c}
+for(let [id] of Object.values(toggles).flat())c[id]=$(id).checked;rememberProfile();c.profiles=profiles;c.inCharacter=$('inCharacter').checked;c.autoTune=$('autoTune').checked;if(!c.native){const info=catalog.find(m=>m.id===c.model);c.context=Math.min(info?.max||Infinity,Number(c.context)||info?.target||4096)}return c}
+let luHasKey=false
+function showLU(saved){
+ luHasKey=saved
+ $('luToken').placeholder=saved?'Токен LU сохранён':'Токен Local API'
+ $('eraseLU').hidden=!saved
+ $('luToken').value=''
+}
+$('eraseLU').onclick=()=>{if(confirm('Удалить сохранённый токен LU?')){send('eraseLU');showLU(false);scan()}}
 let geminiHasKey=false
 function showGeminiSaved(saved,clear=false){geminiHasKey=saved;$('apiKey').placeholder=saved?'Ключ сохранён • вставь новый для замены':'Ключ Google AI Studio';$('eraseGemini').hidden=!saved;if(clear)$('apiKey').value=''}
-function scan(){rememberProfile();selection="";catalog=[];$("tuneSummary").hidden=true;$('address').hidden=$('server').value!=='other';const cloud=$('server').value==='gemini';$('apiPanel').hidden=!cloud;$('gpuLabel').hidden=cloud;if(cloud&&!geminiHasKey&&!$('apiKey').value.trim()){$('found').textContent='Вставь API-ключ и нажми «Обновить»';$('model').replaceChildren(new Option('Нет подключения',''));scanId++;return}$('found').textContent='Ищу модели…';$('model').replaceChildren(new Option('Поиск…',''));send('scan',{c:{...base(),scanId:++scanId}})}
+function scan(){rememberProfile();selection="";catalog=[];$("tuneSummary").hidden=true;$('address').hidden=$('server').value!=='other';const cloud=$('server').value==='gemini';$('apiPanel').hidden=!cloud;$('gpuLabel').hidden=!base().native;const lu=$('server').value==='lu';$('luPanel').hidden=!lu;if(lu&&!luHasKey&&!$('luToken').value.trim()){$('found').textContent='Вставь токен Local API';$('model').replaceChildren(new Option('Нет подключения',''));scanId++;return}if(cloud&&!geminiHasKey&&!$('apiKey').value.trim()){$('found').textContent='Вставь API-ключ и нажми «Обновить»';$('model').replaceChildren(new Option('Нет подключения',''));scanId++;return}$('found').textContent='Ищу модели…';$('model').replaceChildren(new Option('Поиск…',''));send('scan',{c:{...base(),scanId:++scanId}})}
 function state(on,title){running=on;if(!$('archivePage').hidden)loadMemory(memPage);$('status').textContent=title;$('start').textContent=on?'■　Остановить':'▶　Запустить';$('status').className='badge'+(title==='В сети'?' on':'');if(!on)$('greet').textContent='Пульт связи'}
 function saved(v){$('token').placeholder=v?'Токен сохранён • вставь новый для замены':'Токен бота Discord';$('erase').hidden=!v}
 chrome.webview.addEventListener('message',({data:m})=>{
@@ -204,13 +216,14 @@ function toggle(where,title,id,on,change){
  }
  if(m.kind==='archive')showMemory(m)
  if(m.kind==='channels'){$('rooms').textContent=m.items.length?'':'Нет доступных каналов.';for(let x of m.items)toggle('rooms',x.name,x.id,x.enabled,enabled=>send('channel',{id:x.id,enabled}))}
- if(m.kind==='init'){for(let [id,name] of m.admin)toggle('commands',name,id,!m.c.disabled?.includes(id),()=>{});defaults=m.defaults;saved(m.saved);showGeminiSaved(m.geminiSaved);configured=m.c.model||'';for(let [k,v] of Object.entries(m.c)){let el=$(k);if(el&&k!=='model'&&k!=='status'){if(el.type==='checkbox')el.checked=v;else el.value=v}}
+ if(m.kind==='init'){for(let [id,name] of m.admin)toggle('commands',name,id,!m.c.disabled?.includes(id),()=>{});defaults=m.defaults;saved(m.saved);showLU(m.luSaved);showGeminiSaved(m.geminiSaved);configured=m.c.model||'';for(let [k,v] of Object.entries(m.c)){let el=$(k);if(el&&k!=='model'&&k!=='status'){if(el.type==='checkbox')el.checked=v;else el.value=v}}
 profiles=m.c.profiles||{}
 if(configured&&!profiles[profileKey(m.c)]){
  const custom=[...fields.gen,...fields.speech.filter(f=>f[0]==='spoken'),fields.limits[0]].some(([k,,v])=>m.c[k]!=null&&Number(m.c[k])!==v)
- profiles[profileKey(m.c)]={autoTune:!custom,...Object.fromEntries([...tuningKeys,'context','gpu'].map(k=>[k,$(k).value]))}
+ profiles[profileKey(m.c)]={autoTune:!custom,...Object.fromEntries([...tuningKeys,'context','gpu','mode'].map(k=>[k,$(k).value]))}
 }
 $('activity').value=m.c.status||'';if(m.c.server==='other')$('address').value=m.c.endpoint;scan()}
+if(m.kind==='luSaved')showLU(m.saved)
 if(m.kind==='geminiSaved')showGeminiSaved(m.saved,true)
 if(m.kind==='scanError'){if(m.scanId!==scanId)return;$('found').textContent=m.text;$('model').replaceChildren(new Option('Нет подключения',''));note(m.text,true)}
 if(m.kind==='models'){if(m.scanId!==scanId)return;let models=catalog=m.models;$('model').replaceChildren(...models.map(x=>new Option(x.name+(x.loaded?' • загружена':''),x.id)));$('model').value=models.find(x=>x.id===configured)?.id||models.find(x=>x.loaded)?.id||models[0].id;$('found').textContent='Сервер доступен  •  моделей найдено '+models.length;$('model').onchange()}

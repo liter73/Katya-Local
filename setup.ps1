@@ -1,8 +1,23 @@
 ﻿$ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $env:Path="$HOME\.lmstudio\bin;$env:Path"
-Write-Host "1. LM Studio (Enter)   2. Ollama   3. Другой локальный сервер OpenAI   4. Google Gemini API"
+Write-Host "1. LM Studio (Enter)   2. Ollama   3. Другой локальный сервер OpenAI   4. Google Gemini API   5. LU (Local API)"
 $choice=Read-Host 'Номер'
+if($choice -eq '5'){
+ $secret=Read-Host 'Токен LU Local API (Enter — использовать сохранённый)' -AsSecureString
+ $value=([Net.NetworkCredential]::new('', $secret)).Password.Trim()
+ $result=$value | node setup-lu.js
+ if($LASTEXITCODE){throw 'Проверь токен и Local API в LU на порту 8129.'}
+ $models=@($result | ConvertFrom-Json)
+ if(!$models.Count){throw 'Сначала загрузи чат-модель в LU.'}
+ for($i=0;$i -lt $models.Count;$i++){Write-Host "$($i+1). $($models[$i].model)"}
+ $index=1
+ if($models.Count -gt 1){$index=[int](Read-Host 'Выбери модель по номеру')}
+ if($index -lt 1 -or $index -gt $models.Count){throw 'Неверный номер'}
+ $models[$index-1] | ConvertTo-Json | Set-Content settings.json -Encoding UTF8
+ Write-Host 'Выбор сохранён. Применён профиль «Баланс».'
+ return
+}
 $native=$choice -notin '2','3','4'
 if($choice -eq '4'){
  $secret=Read-Host 'Ключ Gemini (Enter — использовать сохранённый)' -AsSecureString

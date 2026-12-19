@@ -4,6 +4,7 @@ const fs = require("node:fs"),
   cp = require("node:child_process"),
   crypto = require("node:crypto");
 const T = require("./tuning");
+const LU = require("./lu");
 const Gemini = require("./gemini");
 const run = require("node:util").promisify(cp.execFile);
 process.chdir(process.env.KATYA_HOME);
@@ -34,7 +35,7 @@ function config() {
       )
     : {};
 }
-const local = (c) => B.endpoint(c.endpoint);
+const local = (c) => LU.enabled(c) ? LU.endpoint : B.endpoint(c.endpoint);
 function save(c) {
   require("./guard").validate(c);
   if (Gemini.enabled(c)) {
@@ -42,7 +43,14 @@ function save(c) {
     Gemini.save(c.apiKey);
     c.endpoint = Gemini.endpoint;
     c.native = false;
+  } else if (LU.enabled(c)) {
+    LU.key(c.luToken);
+    LU.save(c.luToken);
+    c.endpoint = LU.endpoint;
+    c.native = false;
+    send("luSaved", { saved: LU.saved() });
   } else c.endpoint = local(c);
+  delete c.luToken;
   delete c.apiKey;
   if (c.model) B.modelId(c.model);
   const prompt = c.personality;
@@ -57,12 +65,15 @@ async function scan(c) {
     if (!models.length) throw Error("Gemini API не вернул доступных чат-моделей.");
     return send("models", { models, scanId: c.scanId });
   }
+  const headers = LU.enabled(c) ? LU.headers(c.luToken) : {};
   const url = local(c) + "/models";
   const read = async () => {
     const r = await fetch(url, {
+      headers,
       redirect: "error",
       signal: AbortSignal.timeout(6000),
     });
+    if (LU.enabled(c)) LU.check(r);
     if (!r.ok) throw Error("HTTP " + r.status);
     return B.json(r);
   };
@@ -70,6 +81,7 @@ async function scan(c) {
   try {
     data = await read();
   } catch (e) {
+    if (LU.enabled(c)) throw Error(e.message.startsWith("LU ") ? e.message : "Включи Local API в LU на порту 8129. " + e.message);
     if (!c.native)
       throw Error("Сервер не отвечает. Запусти его и проверь адрес.");
     const lms = (...args) =>
@@ -93,6 +105,7 @@ async function scan(c) {
   const models = c.native
     ? data.models.filter((m) => m.type === "llm").map((m) => T.describe(m))
     : data.data.map((m) => T.describe(m, false));
+  if (!models.length && LU.enabled(c)) throw Error("Загрузи чат-модель в LU и нажми «Обновить».");
   if (!models.length)
     throw Error(
       "Моделей пока нет. Скачай чат-модель в выбранной программе и нажми «Обновить».",
@@ -233,6 +246,7 @@ async function handle({ op, c, token, saved, id, enabled }) {
             : defaults,
         },
         saved,
+        luSaved: LU.saved(),
         geminiSaved: Gemini.saved(),
         defaults,
       });
@@ -242,6 +256,10 @@ async function handle({ op, c, token, saved, id, enabled }) {
     case "scan":
       try { await scan(c); }
       catch (e) { send("scanError", { scanId: c.scanId, text: e.message }); }
+      break;
+    case "eraseLU":
+      LU.erase();
+      send("luSaved", { saved: LU.saved() });
       break;
     case "eraseGemini":
       Gemini.erase();
@@ -322,17 +340,20 @@ async function handle({ op, c, token, saved, id, enabled }) {
         : {
             model: c.model,
             messages: [{ role: "user", content: q }],
+            ...(LU.enabled(c) ? LU.options(c.model, c.topK, c.penalty) : {}),
+            stream: false,
             max_tokens: c.brief,
             temperature: c.temp,
             top_p: c.topP,
           };
       const r = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(LU.enabled(c) ? LU.headers(c.luToken) : {}) },
         body: JSON.stringify(body),
         redirect: "error",
         signal: AbortSignal.timeout(120000),
       });
+      if (LU.enabled(c)) LU.check(r);
       if (!r.ok) throw Error("Модель не ответила. HTTP " + r.status);
       const data = await B.json(r);
       const a = c.native
