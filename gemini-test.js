@@ -3,6 +3,7 @@ const Gemini = require("./gemini");
 const B = require("./boundary");
 
 const key = "AIza" + "x".repeat(35);
+const authKey = "AQ." + "xZ_9-".repeat(16);
 const model = "gemini-2.5-flash";
 let calls = [];
 global.fetch = async (url, options) => {
@@ -24,10 +25,24 @@ global.fetch = async (url, options) => {
 
 async function main() {
   assert(B.secret(key));
+  assert(B.secret(authKey));
   assert.throws(() => B.endpoint(Gemini.endpoint));
-  const models = await Gemini.list(key);
-  assert.deepEqual(models.map(m => m.id), [model]);
-  assert.equal(calls.length, 2);
+  for (const candidate of [key, authKey]) {
+    calls = [];
+    const models = await Gemini.list(Gemini.key(` ${candidate} `));
+    assert.deepEqual(models.map(m => m.id), [model]);
+    assert.equal(calls.length, 2);
+    for (const { url, options } of calls) {
+      assert(!url.includes(candidate));
+      assert.equal(options.headers["x-goog-api-key"], candidate);
+      assert.equal(options.redirect, "error");
+    }
+  }
+  const count = calls.length;
+  for (const invalid of [" ", "AQ.bad key", "AQ.bad\r\nX-Injected: yes", "AQ.bad\u0000key", "AQ.ключ", "x".repeat(4097)]) {
+    assert.throws(() => Gemini.list(Gemini.key(invalid)), /ключ Google Gemini API/);
+  }
+  assert.equal(calls.length, count);
   const payload = { model, system_prompt: "system", input: [{ content: "user" }], max_output_tokens: 40, reasoning: "off" };
   assert.equal(await Gemini.generate(key, payload, "data:image/png;base64,AAAA", 2000), "Привет");
   const { url, options } = calls.at(-1);

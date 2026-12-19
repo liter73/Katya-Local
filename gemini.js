@@ -8,7 +8,8 @@ const file = () => path.join(process.env.LOCALAPPDATA, "KatyaLocal", ...(process
 const enabled = (c) => c.server === "gemini";
 function validKey(value) {
   const key = String(value || "").trim();
-  if (!/^AIza[\w-]{30,100}$/.test(key)) throw Error("Вставь ключ Google Gemini API из Google AI Studio.");
+  // The key is opaque; Google verifies it. Reject unsafe HTTP header input locally.
+  if (!/^[!-~]{1,4096}$/.test(key)) throw Error("Вставь ключ Google Gemini API из Google AI Studio.");
   return key;
 }
 function dpapi(value, protect) {
