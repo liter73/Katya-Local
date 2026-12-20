@@ -81,7 +81,7 @@ async function capture(s, id) {
   await s.queue(async () => {
     if (!active()) return;
     let q = await asr.transcribe(Buffer.concat(buffers));
-    if (!q || !active() || require("./boundary").secret(q)) return;
+    if (!q || !active() || require("./guard").silence(q) || require("./boundary").secret(q)) return;
     const web = require("./search");
     const intent = web.intent(q, {...E.cfg, autoSearch:E.cfg.autoSearch !== false &&
       /^(?:катя|катюша|катенька|екатерина)[, !:]+/i.test(q)}, true);

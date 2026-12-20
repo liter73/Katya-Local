@@ -57,6 +57,31 @@ async function test() {
     assert.equal(limits.length,2);
     assert(limits[1]>limits[0]);
   }
+  const {silence}=require("./guard");
+  for (const q of ["Вообще абсолютно ничего не пиши.", "Катенька, не отвечай!",
+    "пожалуйста, помолчи", "ничего не говори", "не пиши ничего"]) assert(silence(q),q);
+  for (const q of ["Что значит «ничего не пиши»?", "Не пиши код, объясни словами",
+    "Почему ты молчишь?", "Не отвечай на английском", "Добряк это очень добрый мальчик воюющий на СВО."]) assert(!silence(q),q);
+  assert.equal(B.modelReply({output:[{type:"message",content:[
+    {type:"reasoning",text:"private"},{type:"output_text",text:"Готово."}
+  ]}]},true,100).text,"Готово.");
+  const requests=[];
+  global.fetch=async(_,opts)=>{
+    const body=JSON.parse(opts.body);
+    requests.push(body);
+    const enough=body.max_tokens>900;
+    return Response.json({choices:[{finish_reason:enough?"stop":"length",
+      message:{reasoning_content:"private",content:enough?"Ты давно с ним знаком?":null}}]});
+  };
+  assert.equal(await E.ask("g/c/u","Ира","Добряк это очень добрый мальчик воюющий на СВО."),"Ты давно с ним знаком?");
+  assert.equal(requests.length,2);
+  assert(requests[1].max_tokens>E.cfg.length);
+  assert.notEqual(requests[0].messages[0].content,requests[1].messages[0].content);
+  let partial=0;
+  global.fetch=async()=>Response.json({choices:[{finish_reason:"length",
+    message:{content:partial++ ? null : "Привет! Расска"}}]});
+  assert.equal(await E.ask("g/c/u","Ира","куку"),"Привет!");
+  assert.equal(partial,2);
   let attempts = 0;
   global.fetch = async () => {
     attempts++;

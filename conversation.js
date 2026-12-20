@@ -260,7 +260,7 @@ async function discordReply(m, botId) {
   const source = m.channel.messages.cache.get(ref.messageId) ||
     await m.fetchReference().catch(() => null);
   if (!source || source.channelId !== m.channelId || source.webhookId ||
-      source.system || !source.content || !G.safeNote(source.content)) return "";
+      source.system || !source.content || G.silence(source.content) || !G.safeNote(source.content)) return "";
   const who = source.author.id === botId ? "Твой ответ" :
     source.author.id === m.author.id ? "Тот же собеседник" :
     "Другой участник (" + G.displayName(source.member?.displayName || source.author.displayName) + ")";

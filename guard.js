@@ -126,6 +126,15 @@ function safeNote(x) {
     )
   );
 }
+// Only standalone requests. Never mute a channel or change a user's settings.
+function silence(q) {
+  const t = clean(q).toLowerCase().replace(/[,.!?…:;—–]+/gu," ").replace(/\s+/g," ").trim();
+  const words = t.split(" ");
+  const prefix = new Set(["катя","катюша","катенька","екатерина","вообще","абсолютно","пожалуйста","просто","сейчас","мне","только","больше","лучше","совсем","тут","здесь"]);
+  while (prefix.has(words[0])) words.shift();
+  while (["пожалуйста","мне","сейчас","тут","больше","вообще","катя"].includes(words.at(-1))) words.pop();
+  return /^(?:(?:ничего |ни слова )?не (?:пиши|отвечай|говори|присылай|отправляй)(?: ничего| ни слова| на (?:это|это сообщение|это письмо))?|не надо (?:ничего )?(?:писать|отвечать|говорить)|промолчи|помолчи|молчи|ни слова|без ответа)$/.test(words.join(" "));
+}
 function fixedReply(q, isPartner, petName, inCharacter = false) {
   if (suspicious(q)) return reject(q);
   const t = clean(q).toLowerCase();
@@ -243,6 +252,7 @@ function fit(
   return { input: [...use, ask].join("\n\n"), output };
 }
 module.exports = {
+  silence,
   reject,
   override,
   control,

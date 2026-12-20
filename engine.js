@@ -359,16 +359,19 @@ async function ask(
             : (cfg.length ?? 1000),
   };
   const known = !isolated && !image && !extra && !deep && C.hardware(question);
-  const attempt = async (tight, retry) => {
+  const attempt = async (tight, retry, fallback = "") => {
     const minimal = isolated
       ? core
       : core + " Кратко по теме, без самопрезентации.";
-    const protectedPrompt =
-      tight || system.length > windowSize * 0.58 ? minimal : system;
+    const recoverChat = retry && short && !isolated && !image && !extra;
+    const protectedPrompt = recoverChat
+      ? core + " Сразу дай один короткий законченный ответ на реплику, без разбора и рассуждений."
+      : tight || system.length > windowSize * 0.58 ? minimal : system;
+    const retryBudget = Math.min(4096, Math.max(1024, cfg.long || 0, cfg.length || 0));
     const packed = G.fit(
       { ...assembled, system: protectedPrompt },
       windowSize,
-      retry ? Math.max(payload.max_output_tokens, Math.min(2048, cfg.length ?? 1024)) : payload.max_output_tokens,
+      retry ? Math.max(payload.max_output_tokens, retryBudget) : payload.max_output_tokens,
       !!image,
       tight,
     );
@@ -382,19 +385,19 @@ async function ask(
       },
       image, undefined, status,
     );
-    if (!cloud && (!text || status.limited)) {
-      if (!retry && active() && (!text || short)) {
-        console.warn("Повтор генерации:", text ? "обрыв" : "пустой ответ", "лимит", packed.output);
-        return attempt(tight, true);
-      }
-      if (!text) throw Object.assign(Error("Нет текста после генерации, лимит " + packed.output), {code:"EMPTY_MODEL"});
-      if (short && status.limited && !/[.!?…]$/u.test(text)) {
-        const complete = text.match(/^[\s\S]*[.!?…](?=\s)/u);
-        if (complete) return complete[0];
-        throw Object.assign(Error("Ответ оборван, лимит " + packed.output), {code:"EMPTY_MODEL"});
-      }
+    if (cloud || (text && (!status.limited || !short))) return text;
+    // A complete sentence from the first generation is better than an empty retry.
+    const complete = text && !B.secret(text) && !G.control(text)
+      ? text.match(/^[\s\S]*[.!?…](?:[»”"])?(?=\s|$)/u)?.[0] || "" : "";
+    if (complete === text && text) return text;
+    const detail = (status.thinking ? "есть рассуждения" : "нет признаков рассуждений") +
+      (status.limited ? ", исчерпан лимит " : ", лимит ") + packed.output;
+    if (!retry && active()) {
+      console.warn("Повтор генерации:", text ? "обрыв" : "пустой ответ", detail);
+      return attempt(tight, true, complete);
     }
-    return text;
+    if (complete || fallback) return complete || fallback;
+    throw Object.assign(Error("Нет завершённого ответа: " + detail), {code:"EMPTY_MODEL"});
   };
   const request = (tight = false) => attempt(tight, false);
   let answer =
@@ -559,6 +562,10 @@ async function generate(payload, image, timeout = 300000, status = {}) {
   }
   const reply = B.modelReply(result, cfg.native, payload.max_output_tokens);
   status.limited = reply.limited;
+  const msg = result.choices?.[0]?.message;
+  status.thinking = !!(msg?.reasoning_content || msg?.reasoning ||
+    (typeof msg?.content === "string" && /<think>/i.test(msg.content)) ||
+    (Array.isArray(result.output) && result.output.some(x => x?.type === "reasoning")));
   return reply.text;
 }
 module.exports = {

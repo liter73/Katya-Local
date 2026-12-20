@@ -60,12 +60,14 @@ function burstGuard(max = 10, windowMs = 15000) {
 }
 function modelReply(data, native, limit) {
   const choice = data.choices?.[0];
-  const raw = native
-    ? (data.output || []).filter(x => x.type === "message").map(x => x.content).join("\n")
-    : choice?.message?.content;
-  const content = Array.isArray(raw)
-    ? raw.filter(x => x.type === "text").map(x => x.text).join("")
-    : typeof raw === "string" ? raw : "";
+  const visible = value => Array.isArray(value)
+    ? value.filter(x => ["text","output_text"].includes(x?.type) && typeof x.text === "string")
+        .map(x => x.text).join("")
+    : typeof value === "string" ? value : "";
+  const content = native
+    ? (Array.isArray(data.output) ? data.output : []).filter(x => x?.type === "message")
+        .map(x => visible(x.content)).join("\n")
+    : visible(choice?.message?.content);
   const text = content.replace(/<think>[\s\S]*?(<\/think>|$)/gi, "").trim();
   const reason = choice?.finish_reason || data.stop_reason || data.stats?.stop_reason;
   const used = data.stats?.total_output_tokens ?? data.usage?.completion_tokens;

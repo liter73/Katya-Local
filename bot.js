@@ -1,4 +1,5 @@
 const B = require("./boundary");
+const { silence } = require("./guard");
 const Facts = require("./facts");
 const D = require("discord.js"),
   E = require("./engine");
@@ -158,7 +159,7 @@ function failure(e) {
   );
   if (e.message === "Очередь заполнена") return "Очередь заполнена. Попробуй чуть позже.";
   if (e.code === "EMPTY_MODEL" || /Пустой ответ модели/.test(e.message))
-    return "Модель не завершила ответ. Увеличь лимит ответа или отключи рассуждения в настройках модели.";
+    return "Не смогла сформулировать ответ. Попробуешь спросить иначе?";
   if (e.code === "CONTEXT" || /Контекст слишком мал/.test(e.message))
     return "Не хватает контекста модели. Сократи сообщение или увеличь окно на сервере.";
   if (/LU отклонил токен|Сервер модели: (401|403)/.test(e.message))
@@ -251,6 +252,7 @@ client.on("messageCreate", async (m) => {
       .replaceAll(new RegExp("<@!?" + client.user.id + ">", "g"), "")
       .trim()
       .slice(0, 1800);
+    if (silence(q)) return;
     if (B.secret(q)) {
       if (direct)
         await m.reply("Проверь, нет ли в сообщении секретных данных.");
@@ -467,6 +469,10 @@ client.on("interactionCreate", async (i) => {
         content: "Слишком много запросов. Подожди немного.",
         flags: D.MessageFlags.Ephemeral,
       });
+    if (["ask", "think", "voice"].includes(i.commandName) && silence(i.options.getString("text"))) {
+      await i.deferReply({ flags: D.MessageFlags.Ephemeral });
+      return await i.deleteReply();
+    }
     const visible = ["ask", "think"].includes(i.commandName);
     await i.deferReply(visible ? {} : { flags: D.MessageFlags.Ephemeral });
     let first = true;
