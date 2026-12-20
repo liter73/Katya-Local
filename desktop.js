@@ -38,6 +38,7 @@ function config() {
 const local = (c) => LU.enabled(c) ? LU.endpoint : B.endpoint(c.endpoint);
 function save(c) {
   require("./guard").validate(c);
+  if (c.publicHardware && B.secret(c.publicHardware)) throw Error("Проверь публичное описание ПК. Там может быть секретный ключ.");
   if (Gemini.enabled(c)) {
     Gemini.key(c.apiKey);
     Gemini.save(c.apiKey);
@@ -267,6 +268,7 @@ async function handle({ op, c, token, saved, id, enabled }) {
       break;
     case "save":
       save(c);
+      send("savedSettings", {});
       send("geminiSaved", { saved: Gemini.saved() });
       text(
         "log",
@@ -279,6 +281,7 @@ async function handle({ op, c, token, saved, id, enabled }) {
       if (c.voice) voices();
       if (!c.model) throw Error("Сначала выбери модель.");
       save(c);
+      send("savedSettings", {});
       send("geminiSaved", { saved: Gemini.saved() });
       start(token);
       break;

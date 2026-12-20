@@ -191,6 +191,7 @@ async function respond(m, q, side = "", active = () => true, direct = false) {
     const [image, extra] = direct
       ? await attachment(m.attachments.first())
       : [];
+    const reply = await require("./conversation").discordReply(m, client.user.id);
     const answer = await E.ask(
       scope(m, m.author),
       m.member?.displayName || m.author.displayName,
@@ -202,6 +203,7 @@ async function respond(m, q, side = "", active = () => true, direct = false) {
       active,
       side,
       Facts.shared(m.channel),
+      { reply, nick: m.member?.displayName || m.author.displayName },
     );
     if (!active()) return false;
     if (

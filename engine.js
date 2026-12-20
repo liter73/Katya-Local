@@ -213,6 +213,7 @@ async function ask(
   active = () => true,
   side = "",
   shareFacts = false,
+  discord = {},
 ) {
   const uid = scope.split("/").at(-1);
   if (B.secret(question) || B.secret(extra))
@@ -234,6 +235,15 @@ async function ask(
       cfg.inCharacter !== false,
     );
   if (fixed) return fixed;
+  if (!isolated && !image && !extra) {
+    if (/^(?:а )?(?:какой у меня ник|мой ник|как я подписан[а]? в дискорде)[?!. ]*$/i.test(question) && discord.nick)
+      return "Твой ник в этом чате — " + G.displayName(discord.nick) + ".";
+    if (/(?:желез[оае]|характеристики|конфигураци[яю]|комплектующие) (?:твоего )?хоста|на каком железе ты (?:работаешь|запущена)/i.test(question)) {
+      const specs = G.clean(cfg.publicHardware || "").slice(0, 240);
+      return specs && !B.secret(specs) ? "По данным владельца ПК — " + specs :
+        "Владелец не указал характеристики хоста для публикации в Discord. Я не вижу комплектующие автоматически.";
+    }
+  }
   const memory = cfg.memory !== false;
   const d = memory ? read(scope) : { notes: [], history: [] };
   const serverProfile = memory ? read(profile(scope)) : { notes: [] };
@@ -298,6 +308,7 @@ async function ask(
       }
     : C.prompt({
         acquaintance: person.hint,
+        discord,
         config: cfg,
         name,
         uid: scope.split("/").at(-1),
@@ -422,7 +433,7 @@ async function ask(
   if (B.secret(answer))
     return "Ответ содержит похожую на секрет строку. Не буду её пересылать.";
   if (G.control(answer)) return G.reject(answer);
-  if (!person.known && short && !tech && People.fabricated(answer))
+  if (!discord.reply && !person.known && short && !tech && People.fabricated(answer))
     return "Давай познакомимся. Как к тебе обращаться?";
   if (
     active() &&
