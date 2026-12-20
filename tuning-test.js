@@ -40,3 +40,20 @@ assert(!G.fixedReply("Ты человек? А что такое Vulkan?"));
 assert(C.derailment("Расскажи о Linux", "Я бот, и я не знаю."));
 assert(!C.derailment("Что такое бот?", "Бот — программа."));
 console.log("Profiles, load plans and short replies OK");
+
+const amd = {hardware:"rx9070xt"};
+const q = T.describe({key:"test-9b", size_bytes:6 * 2 ** 30, max_context_length:32768});
+assert.deepEqual(T.hardwarePlan(q, amd), {size:16384, gpu:"max"});
+assert.deepEqual(T.hardwarePlan(big, amd), {size:8192, gpu:"max"});
+assert.deepEqual(T.hardwarePlan({...q, bytes:20 * 2 ** 30}, amd), {size:4096, gpu:"0.55"});
+assert.deepEqual(T.hardwarePlan(q, {}), {size:8192, gpu:""});
+assert.deepEqual(T.hardwarePlan(T.describe({key:"unknown"}), amd), {size:8192, gpu:""});
+assert.deepEqual(T.loadPlans(q, amd).map(a=>[a[3],a.includes("--gpu")]), [
+  ["16384",true],["16384",false],["8192",false],["4096",false],["2048",false]
+]);
+assert.deepEqual(T.loadPlans(q, {...amd,context:4096,gpu:"off"}), [
+  ["load",q.id,"--context-length","4096","--parallel","1","--gpu","off","-y"]
+]);
+assert.equal(T.speechThreads(amd,12),4);
+assert.equal(T.speechThreads(amd,6),2);
+assert.equal(T.speechThreads({},12),3);

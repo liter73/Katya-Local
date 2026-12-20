@@ -19,7 +19,7 @@ async function speech(text) {
           tokens: dir + "tokens.txt",
           dataDir: dir + "espeak-ng-data",
         },
-        numThreads: 3,
+        numThreads: require("./tuning").speechThreads(require("./engine").cfg, require("node:os").availableParallelism()),
         provider: "cpu",
         debug: 0,
       },

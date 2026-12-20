@@ -41,6 +41,7 @@ function describe(m, native = true) {
     tier,
     id,
     name: m.display_name || id,
+    bytes: Number(m.size_bytes) || 0,
     loaded: !!instance,
     active,
     max,
@@ -51,23 +52,37 @@ function describe(m, native = true) {
     settings,
   };
 }
-function loadPlans(info, cfg) {
-  const goal = Math.min(
-    info.max || Infinity,
-    tokens(cfg.context) || info.target,
-  );
-  const sizes = cfg.context
-    ? [goal]
-    : [goal, Math.min(goal, 4096), Math.min(goal, 2048)];
-  return [...new Set(sizes)].map((size) => [
-    "load",
-    info.id,
-    "--context-length",
-    String(size),
-    "--parallel",
-    "1",
-    ...(cfg.gpu ? ["--gpu", cfg.gpu] : []),
-    "-y",
-  ]);
+
+// Reserve roughly 5 GiB for KV cache, compute buffers and the desktop.
+// Model file size is a proxy. Fall back to a Q4 estimate if unavailable.
+function hardwarePlan(info, cfg) {
+  const gib = info.bytes > 0 ? info.bytes / 2 ** 30 : info.params * 0.65;
+  const amd = cfg.hardware === "rx9070xt" && gib > 0 && cfg.gpu !== "off";
+  let target = info.target, gpu = cfg.gpu || "";
+  if (amd) {
+    target = gib <= 7 ? 16384 : gib <= 11 ? 12288 : gib <= 18 ? 8192 : 4096;
+    if (!gpu && gib <= 26)
+      gpu = gib <= 11 ? "max" : String(Math.floor(1100 / gib) / 100);
+  }
+  return { size: Math.min(info.max || Infinity, tokens(cfg.context) || target), gpu };
 }
-if (typeof module !== "undefined") module.exports = { tune, describe, loadPlans };
+function speechThreads(cfg, available) {
+  return cfg.hardware === "rx9070xt" ? Math.max(1, Math.min(4, Math.floor(available / 3))) : 3;
+}
+function loadPlans(info, cfg) {
+  const {size, gpu} = hardwarePlan(info, cfg);
+  const amd = cfg.hardware === "rx9070xt";
+  const sizes = tokens(cfg.context) ? [size] :
+    [size, ...(amd ? [8192] : []), 4096, 2048].filter(n => n <= size);
+  const plans = [];
+  function add(n, offload) {
+    plans.push(["load", info.id, "--context-length", String(n),
+      "--parallel", "1", ...(offload ? ["--gpu", offload] : []), "-y"]);
+  }
+  add(size, gpu);
+  // Let the runtime choose offload on retry unless explicitly overridden.
+  if (amd && gpu && !cfg.gpu) add(size, "");
+  for (const n of new Set(sizes.slice(1))) if (n < size) add(n, cfg.gpu);
+  return plans;
+}
+if (typeof module !== "undefined") module.exports = { tune, describe, loadPlans, hardwarePlan, speechThreads };

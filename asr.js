@@ -14,7 +14,7 @@ async function init() {
       modelConfig: {
         transducer,
         tokens: dir + "tokens.txt",
-        numThreads: 3,
+        numThreads: require("./tuning").speechThreads(require("./engine").cfg, require("node:os").availableParallelism()),
         provider: "cpu",
         debug: 0,
       },

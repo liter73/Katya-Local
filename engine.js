@@ -6,7 +6,7 @@ const People = require("./people");
 const T = require("./tuning");
 const G = require("./guard");
 const { DatabaseSync } = require("node:sqlite");
-const { execFileSync } = require("node:child_process");
+const exec = require("node:util").promisify(require("node:child_process").execFile);
 const C = require("./conversation");
 const fs = require("node:fs");
 const cfg = fs.existsSync("settings.json")
@@ -133,15 +133,18 @@ const read = operation("read", false),
   record = operation("record", true);
 const room = (id, toggle = false) =>
   access(toggle, (db) => storage(db).room(id, toggle));
-async function ready() {
+let preparing, lastInstance;
+function ready() {
+  return preparing ??= prepare().finally(() => { preparing = undefined; });
+}
+async function prepare() {
   if (cloud) {
     apiKey ||= Gemini.key();
     return B.modelId(key);
   }
   if (!cfg.native) return B.modelId(key);
   const run = (...args) =>
-    execFileSync("lms", args, {
-      stdio: "ignore",
+    exec("lms", args, {
       windowsHide: true,
       timeout: 180000,
     });
@@ -169,19 +172,21 @@ async function ready() {
   } catch (e) {
     if (e.cause?.code !== "ECONNREFUSED") throw e;
     try {
-      run("server", "start", "--bind", "127.0.0.1", "--port", "1234");
+      await run("server", "start", "--bind", "127.0.0.1", "--port", "1234");
     } catch {
-      run("daemon", "up");
-      run("server", "start", "--bind", "127.0.0.1", "--port", "1234");
+      await run("daemon", "up");
+      await run("server", "start", "--bind", "127.0.0.1", "--port", "1234");
     }
     models = await list();
   }
   if (!models) throw Error("Модель не найдена в LM Studio");
+  let loadedSize;
   if (!models.length) {
     const plans = T.loadPlans(info, cfg);
     for (const args of plans) {
       try {
-        run(...args);
+        await run(...args);
+        loadedSize = Number(args[3]);
         break;
       } catch (e) {
         if (args === plans.at(-1)) throw e;
@@ -190,9 +195,12 @@ async function ready() {
     models = await list();
   }
   if (!models.length) throw Error("Не удалось загрузить модель");
-  windowSize = info.active || Number(cfg.context) || info.target;
+  const instance = B.modelId(models[0].id);
+  windowSize = info.active || loadedSize || (lastInstance === instance
+    ? windowSize : Math.min(info.max || Infinity, Number(cfg.context) || info.target));
+  lastInstance = instance;
   if (cfg.autoTune) Object.assign(cfg, T.tune(info.params, windowSize, cfg.mode).settings);
-  return B.modelId(models[0].id);
+  return instance;
 }
 async function ask(
   scope,
