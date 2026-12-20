@@ -69,7 +69,7 @@ async function test() {
   let stopped = 0;
   const room = {
     users: new Map([["second", {}]]),
-    speaker: "first",
+    speaker: "first", playing: {},
     player: { stop: () => stopped++ },
     ch: {
       id: "r",
@@ -83,7 +83,7 @@ async function test() {
   await live.capture(room, "stranger");
   assert.equal(stopped, 0);
   await live.capture(room, "second");
-  assert.equal(stopped, 1);
+  assert.equal(stopped, 0, "An empty microphone stream must not interrupt playback");
   console.log("OK");
 }
 test().catch((e) => {

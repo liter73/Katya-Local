@@ -104,14 +104,25 @@ const commands = Object.entries(cmds).map(([name, description]) => {
     c.setDefaultMemberPermissions(D.PermissionFlagsBits.ManageChannels);
   return c.toJSON();
 });
-let count = 0,
-  tail = Promise.resolve();
-function queue(fn) {
+let count = 0, voiceRun = 0;
+const waiting = [], priority = [];
+function queue(fn, voice = false) {
   if (count >= (E.cfg.queue ?? 12)) throw Error("Очередь заполнена");
-  count++;
-  const task = tail.then(fn).finally(() => count--);
-  tail = task.catch(() => {});
-  return task;
+  return new Promise((resolve, reject) => {
+    (voice ? priority : waiting).push({fn, resolve, reject});
+    if (++count === 1) void drain();
+  });
+}
+async function drain() {
+  while (count) {
+    const nextVoice = priority.length && (!waiting.length || voiceRun < 2);
+    const job = (nextVoice ? priority : waiting).shift();
+    voiceRun = nextVoice ? voiceRun + 1 : 0;
+    try { job.resolve(await Promise.resolve().then(job.fn)); }
+    catch (e) { job.reject(e); }
+    finally { count--; }
+  }
+  voiceRun = 0;
 }
 const permit = B.burstGuard();
 const scope = (x, u) => [x.guildId || "dm", x.channelId, u.id].join("/");

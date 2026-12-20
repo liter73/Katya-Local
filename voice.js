@@ -4,15 +4,9 @@ const exec = promisify(require("node:child_process").execFile);
 const { Readable } = require("node:stream");
 const dir = "vits-piper-ru_RU-irina-medium/";
 let tts;
-async function speech(text) {
-  if (
-    process.env.KATYA_SAPI ||
-    !require("fs").existsSync(dir + "ru_RU-irina-medium.onnx")
-  )
-    return windowsSpeech(text);
-  try {
-    const sherpa = require("sherpa-onnx-node");
-    tts ??= sherpa.OfflineTts.createAsync({
+async function warmup() {
+  if (process.env.KATYA_SAPI || !require("fs").existsSync(dir+"ru_RU-irina-medium.onnx")) return;
+  tts ??= require("sherpa-onnx-node").OfflineTts.createAsync({
       model: {
         vits: {
           model: dir + "ru_RU-irina-medium.onnx",
@@ -25,9 +19,19 @@ async function speech(text) {
       },
       maxNumSentences: 1,
     });
-    const audio = await (
-      await tts
-    ).generateAsync({
+  try { await tts; } catch (e) { tts = null; throw e; }
+}
+
+async function speech(text) {
+  if (
+    process.env.KATYA_SAPI ||
+    !require("fs").existsSync(dir + "ru_RU-irina-medium.onnx")
+  )
+    return windowsSpeech(text);
+  try {
+    const sherpa = require("sherpa-onnx-node");
+    await warmup();
+    const audio = await (await tts).generateAsync({
       text: text.slice(0, 500),
       sid: 0,
       speed: require("./engine").cfg.speed ?? 1.04,
@@ -115,4 +119,4 @@ async function speak(channel, text) {
     stop();
   }
 }
-module.exports = { speech, speak };
+module.exports = { warmup, speech, speak };

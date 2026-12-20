@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
-[assembly: AssemblyVersion("2.11.0.0")]
+[assembly: AssemblyVersion("2.12.0.0")]
 [assembly: AssemblyProduct("Katya Local")]
 static class Program {
  internal static string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KatyaLocal");
@@ -37,7 +37,7 @@ static class Program {
      string tmp=bin+"-"+Guid.NewGuid();
      Directory.CreateDirectory(tmp);
      foreach(var n in new[]{"runtime","app"})using(var z=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream(n)))z.ExtractToDirectory(tmp);
-     File.WriteAllText(Path.Combine(tmp,"ok"),"2.11.0");
+     File.WriteAllText(Path.Combine(tmp,"ok"),"2.12.0");
      Directory.Move(tmp,bin);splash.Dispose();
     }
     VerifyApp();
@@ -73,7 +73,7 @@ class Window:Form{
  string secret=Path.Combine(Program.root,"token.bin");
  static UTF8Encoding utf=new UTF8Encoding(false);
  public Window(){
- Text="КАТЯ   /   Пульт связи   •   2.11.0";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+ Text="КАТЯ   /   Пульт связи   •   2.12.0";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
  StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(820,600);Size=new Size(1090,780);
  BackColor=Color.FromArgb(33,34,32); Controls.Add(view);Shown+=Open;
  FormClosed+=(s,e)=>{if(worker!=null&&!worker.HasExited)worker.StandardInput.Close();};
@@ -102,7 +102,7 @@ class Window:Form{
  var nonce=new byte[24];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(nonce);
  string themeFile=Path.Combine(Program.root,"theme.txt");
  string theme=File.Exists(themeFile)&&File.ReadAllText(themeFile).Trim()=="cyber"?"cyber":"atomic";
- w.NavigateToString(File.ReadAllText(Path.Combine(Program.bin,"ui.html")).Replace("__KATYA_THEME__",theme).Replace("/*KATYA_TUNING*/",File.ReadAllText(Path.Combine(Program.bin,"tuning.js"))).Replace("__KATYA_NONCE__",Convert.ToBase64String(nonce)));
+ w.NavigateToString(File.ReadAllText(Path.Combine(Program.bin,"ui.html")).Replace("__KATYA_FX__",File.Exists(Path.Combine(Program.root,"motion-off"))?"still":"").Replace("__KATYA_THEME__",theme).Replace("/*KATYA_TUNING*/",File.ReadAllText(Path.Combine(Program.bin,"tuning.js"))).Replace("__KATYA_NONCE__",Convert.ToBase64String(nonce)));
  if(Program.check){
  await Task.Delay(4000);
  await w.ExecuteScriptAsync("document.getElementById('save').click()");
@@ -110,7 +110,10 @@ class Window:Form{
  using(var f=File.Create(Path.Combine(Program.root,"screen.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
  foreach(string style in new[]{"atomic","cyber"}){
  await w.ExecuteScriptAsync("go(0);themeMenu.value='"+style+"';themeMenu.onchange()");
- await Task.Delay(300);
+ await Task.Delay(650);
+ string motion=await w.ExecuteScriptAsync("(()=>{const count=()=>document.getAnimations().filter(a=>a.effect.getTiming().iterations===Infinity).length;const first=count();$('fx').click();const second=count();$('fx').click();return {first,second,restored:count(),width:document.documentElement.scrollWidth}})()");
+ File.WriteAllText(Path.Combine(Program.root,style+"-fx.json"),motion);
+ await Task.Delay(600);
  using(var f=File.Create(Path.Combine(Program.root,style+".png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
  if(File.ReadAllText(themeFile)!=style)throw new InvalidDataException("Ошибка сохранения темы");
  await w.ExecuteScriptAsync("go(1)");await Task.Delay(250);
@@ -165,6 +168,11 @@ class Window:Form{
  if(initialSource==null||(e.Source!="about:blank"&&e.Source!=initialSource)||e.WebMessageAsJson.Length>524288)return;
  var d=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(e.WebMessageAsJson);
  string op=(string)d["op"];
+ if(op=="motion"){
+ string flag=Path.Combine(Program.root,"motion-off");
+ if((bool)d["enabled"])File.Delete(flag);else File.WriteAllText(flag,"off",utf);
+ return;
+ }
  if(op=="theme"){
  string theme=d["id"] as string;
  if(theme=="atomic"||theme=="cyber")File.WriteAllText(Path.Combine(Program.root,"theme.txt"),theme,utf);

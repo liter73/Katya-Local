@@ -25,14 +25,16 @@ async function init() {
 }
 async function transcribe(pcm) {
   if (pcm.length < 48000) return "";
-  const samples = new Float32Array(pcm.length / 4);
+  // Give the recognizer 80 ms of silence before the first Discord packet.
+  const lead = 3840;
+  const samples = new Float32Array(pcm.length / 4 + lead);
   let energy = 0;
-  for (let i = 0; i < samples.length; i++) {
+  for (let i = 0; i < pcm.length / 4; i++) {
     const x = (pcm.readInt16LE(4 * i) + pcm.readInt16LE(4 * i + 2)) / 65536;
-    samples[i] = x;
+    samples[i + lead] = x;
     energy += x * x;
   }
-  if (energy / samples.length < 0.000002) return "";
+  if (energy / (samples.length - lead) < 0.000002) return "";
   const r = await init(),
     stream = r.createStream();
   stream.acceptWaveform({

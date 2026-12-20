@@ -8,6 +8,7 @@ function close(s) {
   if (sessions.get(s.ch.guild.id) !== s) return;
   sessions.delete(s.ch.guild.id);
   clearTimeout(s.timer);
+  clearTimeout(s.disconnectTimer);
   for (const u of s.users.values()) u.stream?.destroy();
   s.users.clear();
   s.player.stop(true);
@@ -35,19 +36,27 @@ function changed(before, after) {
 function report(e) {
   console.error("Voice:", e.message.slice(0, 150));
 }
+function pause(cfg) {
+  return cfg.pause === 750 && !cfg.voiceRevision ? 500 : cfg.pause ?? 500;
+}
+function classify(q) {
+  const text = q.toLowerCase().replace(/[,.!?…:;—–]+/g," ").replace(/\s+/g," ").trim();
+  const name = /^(?:катя|катюша|катенька|екатерина)(?: |$)/.exec(text);
+  const body = name ? text.slice(name[0].length) : text;
+  if (/^(?:стоп|остановись|замолчи|пауза|тише)(?: пожалуйста)?$/.test(body) ||
+      require("./guard").silence(q)) return name ? "namedStop" : "stop";
+  return name && body ? "address" : "talk";
+}
 async function capture(s, id) {
   const u = s.users.get(id);
   if (!u || u.stream || s.ch.guild.members.me.voice.channelId !== s.ch.id)
     return;
-  if (s.speaker && E.cfg.interrupt === false) return;
-  if (s.speaker) {
-    s.player.stop(true);
-    s.speaker = null;
-  }
+  const overlapping = s.playing;
+  if (overlapping && E.cfg.interrupt === false) return;
   const stream = s.conn.receiver.subscribe(id, {
     end: {
       behavior: V.EndBehaviorType.AfterSilence,
-      duration: E.cfg.pause ?? 750,
+      duration: pause(E.cfg),
     },
   });
   u.stream = stream;
@@ -77,48 +86,56 @@ async function capture(s, id) {
     s.ch.members.has(id) &&
     s.ch.guild.members.me.voice.channelId === s.ch.id;
   if (!active() || !buffers.length) return;
+  // Serialize recognizer access without waiting for previous audio or text jobs.
+  const started = Date.now();
+  const decoded = (s.decoding || Promise.resolve()).then(() => active() ?
+    asr.transcribe(Buffer.concat(buffers)) : "");
+  s.decoding = decoded.catch(() => {});
+  const q = await decoded;
+  if (!q || !active() || require("./boundary").secret(q)) return;
+  const kind = classify(q);
+  if (kind === "stop" || kind === "namedStop") {
+    if (E.cfg.interrupt !== false && overlapping && s.playing === overlapping &&
+        (kind === "namedStop" || s.speaker === id)) s.player.stop(true);
+    return;
+  }
+  // Ambient speech, speaker echo and keyboard noise cannot interrupt a reply.
+  if (overlapping && kind !== "address") return;
+  if (!/[\p{L}\d]{2}/u.test(q) || /^(?:э+|м+|а+|угу|ага|хм+)$/i.test(q)) return;
   resetTimer(s);
-  await s.queue(async () => {
-    if (!active()) return;
-    let q = await asr.transcribe(Buffer.concat(buffers));
-    if (!q || !active() || require("./guard").silence(q) || require("./boundary").secret(q)) return;
-    const web = require("./search");
-    const intent = web.intent(q, {...E.cfg, autoSearch:E.cfg.autoSearch !== false &&
-      /^(?:катя|катюша|катенька|екатерина)[, !:]+/i.test(q)}, true);
+  const web = require("./search");
+  const intent = web.intent(q, {...E.cfg, autoSearch:E.cfg.autoSearch !== false && kind === "address"}, true);
+  const text = await s.queue(async () => {
+    if (!active()) return "";
     if (intent) {
-      if (intent.blocked) return play("Скажи короткий запрос без личных данных.");
-      return play(await web.search(intent.query,u.scope,u.name,intent.news,true,active));
+      if (intent.blocked) return "Скажи короткий запрос без личных данных.";
+      return web.search(intent.query,u.scope,u.name,intent.news,true,active);
     }
-    const answer = await E.ask(
-      u.scope,
-      u.name,
-      q,
-      false,
-      null,
-      "",
-      "voice",
-      active,
-      "",
-      require("./facts").shared(s.ch),
-    );
-    await play(answer);
-    async function play(text) {
-      if (!active()) return;
-      const resource = await speech(
-        text.replace(/https?:\/\/\S+|[*_#`]/g, "").slice(0, 450),
-      );
-      if (!active()) return;
-      s.speaker = id;
-      try {
-        s.player.play(resource);
-        await V.entersState(s.player, V.AudioPlayerStatus.Playing, 8000);
-        await V.entersState(s.player, V.AudioPlayerStatus.Idle, 90000);
-      } finally {
-        s.player.stop(true);
-        s.speaker = null;
-      }
+    return E.ask(u.scope,u.name,q,false,null,"","voice",active,"",require("./facts").shared(s.ch));
+  }, true);
+  if (!active() || !text) return;
+  // Only the player is exclusive to a guild. The model can serve the next turn.
+  const plain = text.replace(/https?:\/\/\S+|[*_#\x60]/g,"").trim().slice(0,450);
+  if (!plain) return;
+  const job = (s.playback || Promise.resolve()).then(async () => {
+    if (!active()) return;
+    const resource = await speech(plain);
+    if (!active()) return;
+    s.speaker = id;
+    s.playing = {};
+    try {
+      s.player.play(resource);
+      await V.entersState(s.player, V.AudioPlayerStatus.Playing, 8000);
+      console.log("Голос: от конца записи до воспроизведения", Date.now()-started, "мс");
+      await V.entersState(s.player, V.AudioPlayerStatus.Idle, 90000);
+    } finally {
+      s.player.stop(true);
+      s.speaker = null;
+      s.playing = null;
     }
   });
+  s.playback = job.catch(() => {});
+  await job;
 }
 async function command(i, queue) {
   const id = i.user.id,
@@ -153,7 +170,13 @@ async function command(i, queue) {
       report(e);
       close(s);
     });
-    conn.on(V.VoiceConnectionStatus.Disconnected, () => close(s));
+    conn.on(V.VoiceConnectionStatus.Disconnected, () => {
+      clearTimeout(s.disconnectTimer);
+      s.disconnectTimer = setTimeout(() => {
+        if (conn.state.status !== V.VoiceConnectionStatus.Ready) close(s);
+      }, 8000);
+    });
+    conn.on(V.VoiceConnectionStatus.Ready, () => clearTimeout(s.disconnectTimer));
     s.player.on("error", report);
     conn.subscribe(s.player);
     conn.receiver.speaking.on("start", (uid) => capture(s, uid).catch(report));
@@ -166,6 +189,7 @@ async function command(i, queue) {
 
   s.users.set(id, u);
   try {
+    require("./voice").warmup().catch(report);
     await Promise.all([
       asr.init(),
       V.entersState(s.conn, V.VoiceConnectionStatus.Ready, 20000),
@@ -180,4 +204,4 @@ async function command(i, queue) {
     throw e;
   }
 }
-module.exports = { command, changed, sessions, capture };
+module.exports = { pause, classify, command, changed, sessions, capture };

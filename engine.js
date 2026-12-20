@@ -367,7 +367,7 @@ async function ask(
     const protectedPrompt = recoverChat
       ? core + " Сразу дай один короткий законченный ответ на реплику, без разбора и рассуждений."
       : tight || system.length > windowSize * 0.58 ? minimal : system;
-    const retryBudget = Math.min(4096, Math.max(1024, cfg.long || 0, cfg.length || 0));
+    const retryBudget = Math.min(mode === "voice" ? 512 : 4096, Math.max(1024, cfg.long || 0, cfg.length || 0));
     const packed = G.fit(
       { ...assembled, system: protectedPrompt },
       windowSize,
@@ -389,7 +389,7 @@ async function ask(
     // A complete sentence from the first generation is better than an empty retry.
     const complete = text && !B.secret(text) && !G.control(text)
       ? text.match(/^[\s\S]*[.!?…](?:[»”"])?(?=\s|$)/u)?.[0] || "" : "";
-    if (complete === text && text) return text;
+    if (complete && (complete === text || mode === "voice")) return complete;
     const detail = (status.thinking ? "есть рассуждения" : "нет признаков рассуждений") +
       (status.limited ? ", исчерпан лимит " : ", лимит ") + packed.output;
     if (!retry && active()) {
@@ -465,10 +465,10 @@ async function ask(
           max_output_tokens: 40,
         },
         null,
-        mode === "voice" ? 3500 : 8000,
+        8000,
       );
     const incoming = eligible
-      ? await Facts.select(question, cfg.rankFacts === false ? null : score)
+      ? await Facts.select(question, mode === "voice" || cfg.rankFacts === false ? null : score)
       : [];
     if (!active()) return answer;
     access(true, (db) => {
