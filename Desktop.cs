@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
-[assembly: AssemblyVersion("2.7.0.0")]
+[assembly: AssemblyVersion("2.8.0.0")]
 [assembly: AssemblyProduct("Katya Local")]
 static class Program {
  internal static string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KatyaLocal");
@@ -37,7 +37,7 @@ static class Program {
      string tmp=bin+"-"+Guid.NewGuid();
      Directory.CreateDirectory(tmp);
      foreach(var n in new[]{"runtime","app"})using(var z=new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream(n)))z.ExtractToDirectory(tmp);
-     File.WriteAllText(Path.Combine(tmp,"ok"),"2.7.0");
+     File.WriteAllText(Path.Combine(tmp,"ok"),"2.8.0");
      Directory.Move(tmp,bin);splash.Dispose();
     }
     VerifyApp();
@@ -73,7 +73,7 @@ class Window:Form{
  string secret=Path.Combine(Program.root,"token.bin");
  static UTF8Encoding utf=new UTF8Encoding(false);
  public Window(){
- Text="КАТЯ   /   Пульт связи   •   2.7.0";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+ Text="КАТЯ   /   Пульт связи   •   2.8.0";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
  StartPosition=FormStartPosition.CenterScreen; MinimumSize=new Size(820,600);Size=new Size(1090,780);
  BackColor=Color.FromArgb(33,34,32); Controls.Add(view);Shown+=Open;
  FormClosed+=(s,e)=>{if(worker!=null&&!worker.HasExited)worker.StandardInput.Close();};
@@ -111,6 +111,14 @@ class Window:Form{
  const model=$('model'), start=model.selectedIndex;
  if(model.options.length<2)return 'single';
  const pick=i=>{model.selectedIndex=i;model.onchange()};
+ const field=$('context'), menu=$('sizes');
+ const before=field.value;
+ field.value='54321';field.oninput();
+ pick((start+1)%model.options.length);pick(start);
+ const custom=field.value==='54321' && menu.value==='custom';
+ menu.value='65536';menu.onchange();
+ const preset=field.value==='65536';
+ field.value=before;field.oninput();
  const temp=$('temp');
  temp.value='0.31';temp.oninput();
  pick((start+1)%model.options.length);
@@ -118,7 +126,7 @@ class Window:Form{
  pick(start);
  const restored=!$('autoTune').checked && Number(temp.value)===0.31;
  $('autoTune').checked=true;$('autoTune').onchange();go(1);
- return {different,restored,summary:$('tuneInfo').textContent};
+ return {custom,preset,different,restored,summary:$('tuneInfo').textContent};
  })()"));
  await Task.Delay(350);
  using(var f=File.Create(Path.Combine(Program.root,"tuning.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);

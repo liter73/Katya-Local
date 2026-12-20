@@ -6,7 +6,7 @@ aside{background:#202321;color:#f4e8cc;width:209px;border-right:4px solid #13141
 header{padding:0 6px 21px;border-bottom:1px solid #625e51;margin-bottom:12px}
 strong,h1,.hero h2,.num{font-family:Impact,'Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:1px;font-weight:600}
 strong{font-size:35px;line-height:1.1;letter-spacing:2px}.logo{background:none;color:#f34b31;font-size:41px;line-height:35px}
-header strong:after{content:"СВЯЗЬ  /  2.7.0";display:block;font:10px Consolas,monospace;letter-spacing:2px;color:#dacfb8;margin-top:3px}
+header strong:after{content:"СВЯЗЬ  /  2.8.0";display:block;font:10px Consolas,monospace;letter-spacing:2px;color:#dacfb8;margin-top:3px}
 nav button{color:#d8d2bf;font-weight:600;margin:3px 0;border-radius:1px;padding:12px}nav button.active{background:#cf3924;color:#fff4db;box-shadow:inset 4px 0 #f1dfb8}
 nav button:hover,.foot button:hover{background:#424640;color:#fff}.foot button{background:#f0e2c3;color:#20221f;border-color:#171817;text-transform:uppercase;letter-spacing:1.5px;box-shadow:3px 3px #0f1111}
 .foot small{color:#c3bda9;font:12px Consolas,monospace}.foot:before{content:"";display:block;height:12px;background:repeating-linear-gradient(120deg,#827e6c 0 4px,transparent 4px 8px);margin-bottom:20px}
@@ -23,7 +23,7 @@ label,p,.tip,small,.hint,.msg{color:#4b493f}small,.hint{font-size:13px}.err,.dan
 #partnerCard{border-top:5px solid #c43623}#partnerCard .grid{margin:15px 0}.log{line-height:1.7}.box details summary{font-weight:bold}
 @media(max-width:980px){aside{width:175px}.hero .poster{right:-55px}.hero h2{font-size:31px}.hero small{max-width:50%}.hero{padding-left:15px}.hero button{padding:10px}.hero #invite{max-width:145px}.hero .poster{opacity:.85}main{padding:18px}}
 aside{overflow:auto}nav button{padding:10px 12px}.record summary{cursor:pointer;line-height:1.75}.record,.pair p,#factsMem{overflow-wrap:anywhere;white-space:pre-wrap}.stamp{font:12px Consolas,monospace;text-transform:uppercase;margin-left:12px;color:#a52c18}.memLine,.pair{border-top:1px solid #b6a98b;margin-top:12px;padding-top:10px}.pair p{margin:5px 0}.pair .answer{border-left:3px solid #c83622;padding-left:12px}.record .danger{color:#97210f}.record .danger:disabled{opacity:.38}</style>
-<aside><header><span class="logo">★</span><strong>Катя</strong></header><nav id="nav"></nav><div class="foot"><button id="save">Сохранить</button><small>КАТЯ / 2.7.0 / x64</small></div></aside>
+<aside><header><span class="logo">★</span><strong>Катя</strong></header><nav id="nav"></nav><div class="foot"><button id="save">Сохранить</button><small>КАТЯ / 2.8.0 / x64</small></div></aside>
 <main><article><div class="split"><h1 id="heading">Главная</h1><span class="badge" id="status">Остановлена</span></div>
 <section class="page">
 <div class="box hero">
@@ -61,7 +61,7 @@ aside{overflow:auto}nav button{padding:10px 12px}.record summary{cursor:pointer;
 <small class="hint">Токен шифруется для твоей учётной записи Windows.</small></div>
 <div class="msg" id="last"></div></section>
 <section class="page" hidden><div class="box"><label class="toggle"><h2>Автонастройка модели</h2><input id="autoTune" type="checkbox" checked></label><select id="mode"><option value="fast">Быстрее · меньше истории и короче ответы</option><option value="balanced" selected>Баланс</option><option value="detail">Подробнее · больше истории и длиннее ответы</option></select><p id="tuneInfo">Выбери модель на главной.</p><small>Параметры подбираются по размеру модели и окну контекста. Ручная правка параметров генерации, истории или длины голосового ответа выключит подбор для этой модели. Загрузка и видеокарта настраиваются отдельно.</small></div><div class="box"><h2>Параметры генерации</h2><p>Меньше температура — точнее ответ. Больше — свободнее стиль.</p><div id="gen" class="grid"></div></div>
-<div class="box"><h2>Контекст и загрузка</h2><label>Профиль ПК<select id="hardware"><option value="">Стандартный</option><option value="rx9070xt">RX 9070 XT · Ryzen 5 9600X · 32 ГБ</option></select></label><small>Для всех моделей после перезапуска бота. Голос — до 4 потоков на задачу. Автоподбор GPU и контекста работает в LM Studio при выборе «Автоматически».</small><p>Применяется при следующей загрузке модели. Если она уже работает, выгрузи её в LM Studio. Для других серверов «Контекст» задаёт бюджет запроса.</p><div class="grid"><label>Контекст<select id="context"><option value="">Автоматически</option><option>1024</option><option>2048</option><option>4096</option><option>8192</option><option>12288</option><option>16384</option><option>32768</option></select></label><label id="gpuLabel">Доля слоёв на видеокарте<select id="gpu"><option value="">Автоматически</option><option value="off">Только процессор</option><option value="0.35">35%</option><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8">80%</option><option value="max">100%</option></select></label></div></div></section>
+<div class="box"><h2>Контекст и загрузка</h2><label>Профиль ПК<select id="hardware"><option value="">Стандартный</option><option value="rx9070xt">RX 9070 XT · Ryzen 5 9600X · 32 ГБ</option></select></label><small>Для всех моделей после перезапуска бота. Голос — до 4 потоков на задачу. Автоподбор GPU и контекста работает в LM Studio при выборе «Автоматически».</small><p>Применяется при следующей загрузке модели. Если она уже работает, выгрузи её в LM Studio. Для других серверов «Контекст» задаёт бюджет запроса.</p><div class="grid"><label>Контекст<select id="sizes"><option value="">Автоматически</option><option value="custom">Своё значение</option></select></label><label>Точное число токенов<input id="context" type="number" min="512" max="9007199254740991" step="1" placeholder="Автоматически"><small id="contextHint"></small></label><label id="gpuLabel">Доля слоёв на видеокарте<select id="gpu"><option value="">Автоматически</option><option value="off">Только процессор</option><option value="0.35">35%</option><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8">80%</option><option value="max">100%</option></select></label></div></div></section>
 <section class="page" hidden><div class="box" id="partnerCard"><h2>Имя и отношения</h2><p class="hint">Катя откликается на все варианты. Выбери, как она представляется.</p>
 <label class="toggle">Отвечать в образе на вопросы о персонаже<input type="checkbox" id="inCharacter" checked></label><small>В рамках истории Катя — человек. На просьбу ответить честно она скажет, что это роль. Короткие вопросы об образе не занимают память модели.</small><div class="grid"><label>Имя в разговоре<select id="petName"><option>Катя</option><option>Екатирина</option><option>Катенька</option><option>Катюша</option><option>Екатерина</option></select></label><label>Discord ID парня<input id="partnerId" inputmode="numeric" maxlength="20" placeholder="Не назначен" autocomplete="off"></label></div>
 <label>Как обращаться к парню<input id="endearment" maxlength="32" placeholder="Например, милый"></label>
@@ -164,12 +164,30 @@ function rememberProfile(){
  if(!selection)return
  profiles[selection]={autoTune:$('autoTune').checked,...Object.fromEntries([...tuningKeys,'context','gpu','mode'].map(k=>[k,$(k).value]))}
 }
+const contextSizes=[512,1024,1536,2048,3072,4096,6144,8192,10240,12288,16384,20480,24576,32768,40960,49152,65536,81920,98304,114688,131072,163840,196608,262144,393216,524288,786432,1048576,2097152]
+function contextOptions(info){
+ const menu=$('sizes')
+ menu.length=2
+ const sizes=new Set(contextSizes.filter(n=>!info.max||n<=info.max))
+ if(info.max)sizes.add(info.max)
+ for(const n of sizes)menu.add(new Option(n.toLocaleString('ru-RU')+(n===info.max?' · максимум модели':''),String(n)))
+}
+$('sizes').onchange=()=>{
+ const value=$('sizes').value
+ if(value==='custom'){$('context').focus();$('context').select();return}
+ $('context').value=value
+ displayProfile()
+}
 function displayProfile(){
  const info=catalog.find(m=>m.id===$('model').value)
  if(!info)return
  const automatic=$('autoTune').checked
 
- const requested=Number($('context').value)
+ const field=$('context'), requested=Number(field.value)
+ $('sizes').value=!field.value?'':Array.from($('sizes').options).some(o=>o.value===field.value)?field.value:'custom'
+ $('contextHint').textContent=!field.validity.valid?'Введи целое число от 512.':
+ (info.max?(requested>info.max?'Будет ограничено до ':'Максимум модели — ')+info.max:'Максимум модели неизвестен.')+
+ (requested>32768?' Большое окно требует больше памяти.':'')
  const plan=hardwarePlan(info,{hardware:base().native?$('hardware').value:'',context:requested,gpu:$('gpu').value})
  const size=info.active||plan.size
  const preset=tune(info.params,size,$('mode').value)
@@ -186,15 +204,16 @@ function chooseProfile(){
  $('autoTune').checked=p.autoTune!==false
  for(const k of ['context','gpu','mode'])$(k).value=p[k]||(k==='mode'?'balanced':'')
  const info=catalog.find(m=>m.id===$('model').value)
+ contextOptions(info)
  for(const k of tuningKeys)$(k).value=p[k]??info.settings[k]
  displayProfile()
 }
 $('tuneSummary').onclick=()=>go(1)
 $('mode').onchange=()=>{$('autoTune').checked=true;displayProfile()}
 $('autoTune').onchange=displayProfile
-$('hardware').onchange=$('gpu').onchange=$('context').onchange=displayProfile
+$('hardware').onchange=$('gpu').onchange=$('context').oninput=displayProfile
 for(const k of tuningKeys)$(k).oninput=()=>{$('autoTune').checked=false;displayProfile()}
-function config(){if($('partnerId').value&&!/^[1-9]\d{16,19}$/.test($('partnerId').value)){go(2);$('partnerId').focus();note('Вставь числовой Discord ID, полученный через /myid.',true);throw Error('ID')}let c={...base(),disabled:[...$('commands').querySelectorAll('input:not(:checked)')].map(e=>e.value),status:$('activity').value,provider:'bing'};for(let id of ['hardware','context','gpu','mode','personality','initiative','style','petName','partnerId','endearment','pinned'])c[id]=$(id).value
+function config(){if(!$('context').validity.valid){go(1);$('context').focus();note('Контекст должен быть целым числом от 512.',true);throw Error('context')}if($('partnerId').value&&!/^[1-9]\d{16,19}$/.test($('partnerId').value)){go(2);$('partnerId').focus();note('Вставь числовой Discord ID, полученный через /myid.',true);throw Error('ID')}let c={...base(),disabled:[...$('commands').querySelectorAll('input:not(:checked)')].map(e=>e.value),status:$('activity').value,provider:'bing'};for(let id of ['hardware','context','gpu','mode','personality','initiative','style','petName','partnerId','endearment','pinned'])c[id]=$(id).value
 for(let [id,label] of Object.values(fields).flat()){if(!$(id).checkValidity()){note('Проверь значение поля «'+label+'»',true);throw Error(label)}c[id]=+$(id).value}
 for(let [id] of Object.values(toggles).flat())c[id]=$(id).checked;rememberProfile();c.profiles=profiles;c.inCharacter=$('inCharacter').checked;c.autoTune=$('autoTune').checked;if(!c.native){const info=catalog.find(m=>m.id===c.model);c.context=Math.min(info?.max||Infinity,Number(c.context)||info?.target||4096)}return c}
 let luHasKey=false

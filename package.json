@@ -1,6 +1,6 @@
 {
   "name": "katya-local",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "Katya Local for Windows • Discord companion with Russian voice chat, moderation and keyless search",
   "main": "bot.js",
   "scripts": {
