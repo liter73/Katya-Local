@@ -347,7 +347,7 @@ async function ask(
             : (cfg.length ?? 1000),
   };
   const known = !isolated && !image && !extra && !deep && C.hardware(question);
-  const request = async (tight = false) => {
+  const attempt = async (tight, retry) => {
     const minimal = isolated
       ? core
       : core + " Кратко по теме, без самопрезентации.";
@@ -356,20 +356,35 @@ async function ask(
     const packed = G.fit(
       { ...assembled, system: protectedPrompt },
       windowSize,
-      payload.max_output_tokens,
+      retry ? Math.max(payload.max_output_tokens, Math.min(2048, cfg.length ?? 1024)) : payload.max_output_tokens,
       !!image,
       tight,
     );
-    return generate(
+    const status = {};
+    const text = await generate(
       {
         ...payload,
         system_prompt: protectedPrompt,
         max_output_tokens: packed.output,
         input: [{ type: "text", content: packed.input }, ...input.slice(1)],
       },
-      image,
+      image, undefined, status,
     );
+    if (!cloud && (!text || status.limited)) {
+      if (!retry && active() && (!text || short)) {
+        console.warn("Повтор генерации:", text ? "обрыв" : "пустой ответ", "лимит", packed.output);
+        return attempt(tight, true);
+      }
+      if (!text) throw Object.assign(Error("Нет текста после генерации, лимит " + packed.output), {code:"EMPTY_MODEL"});
+      if (short && status.limited && !/[.!?…]$/u.test(text)) {
+        const complete = text.match(/^[\s\S]*[.!?…](?=\s)/u);
+        if (complete) return complete[0];
+        throw Object.assign(Error("Ответ оборван, лимит " + packed.output), {code:"EMPTY_MODEL"});
+      }
+    }
+    return text;
   };
+  const request = (tight = false) => attempt(tight, false);
   let answer =
     known ||
     (await request().catch((e) => {
@@ -484,7 +499,7 @@ async function decide(batch, previous) {
   );
   return C.choice(answer, batch.length);
 }
-async function generate(payload, image, timeout = 300000) {
+async function generate(payload, image, timeout = 300000, status = {}) {
   if (cloud) return Gemini.generate(apiKey ||= Gemini.key(), payload, image, timeout);
   const { model, input } = payload;
   const content = image
@@ -526,17 +541,9 @@ async function generate(payload, image, timeout = 300000) {
       err.code = "CONTEXT";
     throw err;
   }
-  const answer = (
-    cfg.native
-      ? result.output
-          .filter((x) => x.type === "message")
-          .map((x) => x.content)
-          .join("\n")
-      : result.choices?.[0]?.message?.content || ""
-  )
-    .replace(/<think>[\s\S]*?(<\/think>|$)/gi, "")
-    .trim();
-  return answer;
+  const reply = B.modelReply(result, cfg.native, payload.max_output_tokens);
+  status.limited = reply.limited;
+  return reply.text;
 }
 module.exports = {
   closeDatabase: () => ram?.close(),

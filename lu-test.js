@@ -40,6 +40,30 @@ async function test() {
   const E = require("./engine");
   await E.ask("g/c/u", "Ира", "Как сегодня на улице?", false, null, "", "", () => true, "", false);
   assert(calls > 0);
+  const B = require("./boundary");
+  assert.deepEqual(B.modelReply({output:[{type:"reasoning",content:"private"},
+    {type:"message",content:"Привет. Расска"}],stats:{total_output_tokens:80}}, true, 80),
+    {text:"Привет. Расска",limited:true});
+  E.cfg.memory = false;
+  for (const first of ["<think>private", "Привет. Расска", ""]) {
+    const limits = [];
+    global.fetch = async (_, opts) => {
+      limits.push(JSON.parse(opts.body).max_tokens);
+      const retry = limits.length === 2;
+      return Response.json({choices:[{finish_reason:retry?"stop":"length",
+        message:{content:retry?"Привет!":first}}]});
+    };
+    assert.equal(await E.ask("g/c/u","Ира","куку"),"Привет!");
+    assert.equal(limits.length,2);
+    assert(limits[1]>limits[0]);
+  }
+  let attempts = 0;
+  global.fetch = async () => {
+    attempts++;
+    return Response.json({choices:[{message:{content:null}}]});
+  };
+  await assert.rejects(E.ask("g/c/u","Ира","куку"), {code:"EMPTY_MODEL"});
+  assert.equal(attempts,2);
   E.closeDatabase();
   console.log("LU chat and tuning OK");
 }

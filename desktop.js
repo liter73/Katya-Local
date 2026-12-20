@@ -330,7 +330,7 @@ async function handle({ op, c, token, saved, id, enabled }) {
             model: c.model,
             input: q,
             store: false,
-            max_output_tokens: c.brief,
+            max_output_tokens: Math.max(512, c.brief || 0),
             reasoning: c.off ? "off" : undefined,
             temperature: c.temp,
             top_p: c.topP,
@@ -342,7 +342,7 @@ async function handle({ op, c, token, saved, id, enabled }) {
             messages: [{ role: "user", content: q }],
             ...(LU.enabled(c) ? LU.options(c.model, c.topK, c.penalty) : {}),
             stream: false,
-            max_tokens: c.brief,
+            max_tokens: Math.max(512, c.brief || 0),
             temperature: c.temp,
             top_p: c.topP,
           };
@@ -356,9 +356,7 @@ async function handle({ op, c, token, saved, id, enabled }) {
       if (LU.enabled(c)) LU.check(r);
       if (!r.ok) throw Error("Модель не ответила. HTTP " + r.status);
       const data = await B.json(r);
-      const a = c.native
-        ? data.output.find((x) => x.type === "message")?.content
-        : data.choices?.[0]?.message?.content;
+      const a = B.modelReply(data, c.native, body.max_tokens || body.max_output_tokens).text;
       text(
         "log",
         a

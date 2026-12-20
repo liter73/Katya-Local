@@ -58,4 +58,19 @@ function burstGuard(max = 10, windowMs = 15000) {
     return true;
   };
 }
-module.exports = { burstGuard, bytes, json, endpoint, secret, modelId };
+function modelReply(data, native, limit) {
+  const choice = data.choices?.[0];
+  const raw = native
+    ? (data.output || []).filter(x => x.type === "message").map(x => x.content).join("\n")
+    : choice?.message?.content;
+  const content = Array.isArray(raw)
+    ? raw.filter(x => x.type === "text").map(x => x.text).join("")
+    : typeof raw === "string" ? raw : "";
+  const text = content.replace(/<think>[\s\S]*?(<\/think>|$)/gi, "").trim();
+  const reason = choice?.finish_reason || data.stop_reason || data.stats?.stop_reason;
+  const used = data.stats?.total_output_tokens ?? data.usage?.completion_tokens;
+  const limited = ["length","max_tokens","max_output_tokens","maxPredictedTokensReached"].includes(reason)
+    || (!reason && used >= limit && !/[.!?…]$/u.test(text));
+  return { text, limited };
+}
+module.exports = { modelReply, burstGuard, bytes, json, endpoint, secret, modelId };
