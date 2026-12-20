@@ -180,7 +180,7 @@ const participation = new Participation({
   report: failure,
   wait: E.cfg.wait ?? 1400,
 });
-async function respond(m, q, side = "", active = () => true, direct = false) {
+async function respond(m, q, side = "", active = () => true, direct = false, addressed = false) {
   if (!active()) return false;
   const typing = () => {
     if (active()) m.channel.sendTyping().catch(() => {});
@@ -191,8 +191,13 @@ async function respond(m, q, side = "", active = () => true, direct = false) {
     const [image, extra] = direct
       ? await attachment(m.attachments.first())
       : [];
-    const reply = await require("./conversation").discordReply(m, client.user.id);
-    const answer = await E.ask(
+    const web = require("./search");
+    const intent = !m.attachments.size && web.intent(q, E.cfg,
+      addressed || /^(?:катя|катюша|катенька|екатерина)[, !:]+/i.test(q));
+    const answer = intent ? intent.blocked
+      ? "Для поиска пришли короткий запрос без личных данных, ссылок и упоминаний."
+      : await web.search(intent.query, scope(m,m.author), m.author.displayName, intent.news, false, active)
+      : await E.ask(
       scope(m, m.author),
       m.member?.displayName || m.author.displayName,
       q || (m.attachments.size ? "Опиши вложение" : "Привет"),
@@ -203,7 +208,7 @@ async function respond(m, q, side = "", active = () => true, direct = false) {
       active,
       side,
       Facts.shared(m.channel),
-      { reply, nick: m.member?.displayName || m.author.displayName },
+      { reply: await require("./conversation").discordReply(m, client.user.id), nick: m.member?.displayName || m.author.displayName },
     );
     if (!active()) return false;
     if (
@@ -262,7 +267,7 @@ client.on("messageCreate", async (m) => {
       return;
     }
     const side = participation.add(m, q, true, false);
-    await queue(() => respond(m, q, side, () => true, true));
+    await queue(() => respond(m, q, side, () => true, true, direct));
   } catch (e) {
     const msg = failure(e);
     if (direct) await m.reply(msg).catch(() => {});

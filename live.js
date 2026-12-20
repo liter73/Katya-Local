@@ -82,41 +82,20 @@ async function capture(s, id) {
     if (!active()) return;
     let q = await asr.transcribe(Buffer.concat(buffers));
     if (!q || !active() || require("./boundary").secret(q)) return;
-    const web =
-      E.cfg.search !== false &&
-      /^(?:катя )?найди (новости |в интернете )?(.+)$/i.exec(
-        q.replace(
-          new RegExp(
-            "^(?:" +
-              [
-                require("./conversation").alias(),
-                ...require("./guard").aliases,
-              ].join("|") +
-              ")[, ]+",
-            "i",
-          ),
-          "",
-        ),
-      );
-    let extra = "";
-    if (web) {
-      const items = await require("./search").find(
-        web[2],
-        web[1] === "новости ",
-      );
-      if (!items.length) return play("Свежих новостей не нашла.");
-      extra = JSON.stringify(
-        items.map(({ title, description }) => ({ title, description })),
-      );
+    const web = require("./search");
+    const intent = web.intent(q, {...E.cfg, autoSearch:E.cfg.autoSearch !== false &&
+      /^(?:катя|катюша|катенька|екатерина)[, !:]+/i.test(q)}, true);
+    if (intent) {
+      if (intent.blocked) return play("Скажи короткий запрос без личных данных.");
+      return play(await web.search(intent.query,u.scope,u.name,intent.news,true,active));
     }
-    if (!active()) return;
     const answer = await E.ask(
       u.scope,
       u.name,
       q,
       false,
       null,
-      extra,
+      "",
       "voice",
       active,
       "",
@@ -195,7 +174,7 @@ async function command(i, queue) {
       if (s.users.get(id) === u) remove(s, id);
       return "Подключение отменено.";
     }
-    return `Слушаю до /leave или выхода. До ${E.cfg.seconds ?? 20} секунд на фразу. Ответ слышат все. ${E.cfg.memory === false ? "" : "Текст хранится в памяти канала. В общедоступном канале факты могут использоваться на сервере. Управление — /autofacts."} ${E.cfg.search === false ? "" : "«Найди …» отправляет запрос в поисковик."}`;
+    return `Слушаю до /leave или выхода. До ${E.cfg.seconds ?? 20} секунд на фразу. Ответ слышат все. ${E.cfg.memory === false ? "" : "Текст хранится в памяти канала. В общедоступном канале факты могут использоваться на сервере. Управление — /autofacts."} ${E.cfg.search === false ? "" : "«Найди …» отправляет запрос в поисковик." + (E.cfg.autoSearch === false ? "" : " Вопросы о свежих данных по имени Кати тоже.")}`;
   } catch (e) {
     if (s.users.get(id) === u) remove(s, id);
     throw e;

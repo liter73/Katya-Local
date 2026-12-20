@@ -221,8 +221,9 @@ async function ask(
   if (G.suspicious(question)) return G.reject(question);
   if (extra && G.control(extra))
     return "В тексте есть посторонние команды. Пришли нужный отрывок отдельно.";
-  const json = G.structured(question);
-  const editing = !json && (G.draft(question) || G.draft(extra));
+  const web = mode === "privateWeb" || (mode === "voice" && !!extra);
+  const json = !web && G.structured(question);
+  const editing = !web && !json && (G.draft(question) || G.draft(extra));
   const isolated = editing || json;
   const fixed =
     !isolated &&
@@ -244,7 +245,7 @@ async function ask(
         "Владелец не указал характеристики хоста для публикации в Discord. Я не вижу комплектующие автоматически.";
     }
   }
-  const memory = cfg.memory !== false;
+  const memory = !web && cfg.memory !== false;
   const d = memory ? read(scope) : { notes: [], history: [] };
   const serverProfile = memory ? read(profile(scope)) : { notes: [] };
   const auto = memory && cfg.autoFacts !== false && !serverProfile.optOut;
@@ -309,7 +310,7 @@ async function ask(
     : C.prompt({
         acquaintance: person.hint,
         discord,
-        config: cfg,
+        config: web ? { inCharacter: cfg.inCharacter, petName: cfg.petName } : cfg,
         name,
         uid: scope.split("/").at(-1),
         question,
@@ -423,9 +424,13 @@ async function ask(
       ? "Вот вариант текста. " + answer
       : "Вариант правки\n" + ">>> " + answer.slice(0, 1800);
 
-  if (C.derailment(question, answer)) {
+  const breaksRole = text => cfg.inCharacter !== false && !web &&
+    !/честно|реально|правда|без роли|вне роли|кто управляет/i.test(question) &&
+    /(?:^|[.!?]\s+)(?:я|как)[ ,—-]+(?:являюсь )?(?:ии|чат-бот|бот|нейросеть|искусственный интеллект|языковая модель)(?=$|[.,! —-])/i.test(text);
+  if (C.derailment(question, answer) || breaksRole(answer)) {
     answer = await request(true);
-    if (C.derailment(question, answer))
+    if (breaksRole(answer)) answer = "Я " + (G.aliases.includes(cfg.petName) ? cfg.petName : "Катя") + ". О чём поговорим?";
+    else if (C.derailment(question, answer))
       answer = "Уточни, что именно имеешь в виду?";
   }
   if (short) answer = C.plain(answer) || answer;
